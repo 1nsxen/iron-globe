@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1120">
+<title>Global Strategy: Real-Time</title>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<script src="https://telegram.org"></script>
+<style>
+:root{--bg:#0b1120;--panel:rgba(15,23,42,.94);--line:#334155;--cyan:#0ea5e9;--gold:#f59e0b;--red:#ef4444;--green:#10b981;--purple:#a855f7;--text:#f1f5f9;--muted:#94a3b8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden;position:fixed;inset:0}
+#map{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#map:active{cursor:grabbing}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:not-allowed}
+.box{position:fixed;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.hidden{display:none!important}
+.flag{width:22px;height:16px;object-fit:cover;border-radius:2px;vertical-align:-3px;margin-right:6px;box-shadow:0 1px 3px rgba(0,0,0,.6)}
+#hud{top:max(8px,env(safe-area-inset-top));left:8px;right:8px;max-width:640px;margin:0 auto;padding:8px 10px;z-index:20}
+.row{display:flex;align-items:center;gap:6px;justify-content:space-between}
+#hudName{font-weight:800;color:var(--cyan);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+#date{font:700 11px "Courier New",monospace;background:#ffffff0d;border:1px solid var(--line);border-radius:6px;padding:5px 6px}
+.sm{background:#ffffff0d;border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;font-weight:700;min-width:30px}
+.sm.on{background:var(--cyan);color:#000;border-color:var(--cyan)}
+#res{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;margin-top:7px}
+#res b{display:block;font-size:14px}
+#res span{display:block;font-size:10px;color:var(--muted);white-space:nowrap}
+#goal{height:4px;background:#1e293b;border-radius:4px;margin-top:6px;overflow:hidden}
+#goal i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .5s}
+#modes{position:fixed;right:8px;top:128px;z-index:15;display:flex;flex-direction:column;gap:6px}
+#modes button{width:40px;height:40px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:18px;padding:0}
+#modes button.on{border-color:var(--cyan);box-shadow:0 0 12px #0ea5e988}
+#sheet{left:6px;right:6px;bottom:78px;max-width:460px;margin:0 auto;max-height:46vh;display:flex;flex-direction:column;z-index:25;animation:up .25s ease}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+#sheetHead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+#sheetTitle{flex:1;font-weight:800;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#tabs{display:flex;gap:4px;padding:6px 8px 0}
+#tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:7px 2px;font-size:12px;font-weight:700;color:var(--muted)}
+#tabs button.on{color:var(--text);border-color:var(--cyan)}
+#body{overflow-y:auto;padding:10px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#sheet.min #body,#sheet.min #tabs{display:none}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.stat{background:#ffffff08;border:1px solid var(--line);border-radius:8px;padding:7px 2px;text-align:center}
+.stat b{display:block;color:var(--gold);font-size:14px}
+.stat small{font-size:10px;color:var(--muted)}
+.act{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:#ffffff0d;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:6px;font-size:13px;font-weight:700;transition:transform .1s}
+.act:active:not(:disabled){transform:scale(.97);background:#ffffff1f}
+.act small{display:block;font-weight:500;color:var(--muted);font-size:11px;margin-top:2px}
+.act em{font-style:normal;font-size:12px;white-space:nowrap}
+.act.war{border-color:var(--red);background:#ef444426;color:#fca5a5}
+.act.good{border-color:var(--green);background:#10b98122}
+.act.nuke{border-color:var(--purple);background:#a855f722;color:#d8b4fe}
+.act.gold{background:linear-gradient(135deg,var(--gold),#d97706);color:#000;border:0;justify-content:center;font-size:15px}
+.seg{display:flex;gap:4px;margin-bottom:8px}.seg button{flex:1}
+.note{font-size:12px;color:var(--muted);margin:2px 2px 8px;line-height:1.4}
+.bar{height:8px;border-radius:6px;background:var(--red);overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--green)}
+#mine{position:fixed;right:8px;bottom:86px;z-index:16;border-radius:999px;background:var(--cyan);color:#000;border:0;font-weight:800;padding:12px 16px;box-shadow:0 4px 18px #0ea5e977}
+#news{left:6px;right:6px;bottom:max(6px,env(safe-area-inset-bottom));z-index:18;padding:5px 8px;height:66px;overflow:hidden;font-size:12px}
+.item{display:block;width:100%;text-align:left;background:#ffffff08;border:0;border-left:3px solid var(--cyan);border-radius:5px;padding:4px 8px;margin-bottom:3px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:up .3s}
+.item.war{border-left-color:var(--red)}.item.peace{border-left-color:var(--green)}.item.nuke{border-left-color:var(--purple)}
+#newsAll{position:absolute;right:6px;bottom:6px;padding:2px 8px}
+#toast{position:fixed;left:50%;top:132px;transform:translateX(-50%);z-index:40;pointer-events:none;width:max-content;max-width:80vw;text-align:center;background:#1e293bee;border:1px solid var(--cyan);border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;opacity:0;transition:opacity .3s}
+#toast.show{opacity:1}
+#modal,#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px}
+#modal{z-index:50;background:#000b;backdrop-filter:blur(4px)}
+#card{background:#1e293b;border:1px solid var(--cyan);border-radius:16px;padding:20px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto;text-align:center;touch-action:pan-y;animation:pop .3s cubic-bezier(.17,.89,.32,1.27)}
+@keyframes pop{from{transform:scale(.8);opacity:0}}
+#card h2{margin:0 0 10px;font-size:21px}#card p{margin:8px 0 14px;line-height:1.45;font-size:14px}
+#card .act{justify-content:center;text-align:center}
+#loading{z-index:60;background:var(--bg);flex-direction:column;text-align:center}
+.spin{width:42px;height:42px;border:3px solid #0ea5e94d;border-top-color:var(--cyan);border-radius:50%;animation:sp 1s linear infinite;margin-bottom:14px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(max-width:767px){ #hud .row{flex-wrap:wrap;justify-content:flex-end} #hudName{flex-basis:100%} #date{margin-right:auto} #modes{top:152px} #toast{top:156px} }
+@media(min-width:768px){
+ #sheet{left:12px;right:auto;margin:0;width:370px;bottom:12px;max-height:calc(100vh - 140px)}
+ #news{left:auto;right:12px;width:420px;height:150px;bottom:12px}
+ #mine{bottom:172px;right:12px}
+ #hud{max-width:680px}
+}
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+
+<div id="hud" class="box hidden">
+  <div class="row">
+    <div id="hudName"></div>
+    <div id="date"></div>
+    <button class="sm" data-speed="0">⏸</button>
+    <button class="sm" data-speed="1">1x</button>
+    <button class="sm" data-speed="3">3x</button>
+    <button class="sm" data-speed="8">8x</button>
+    <button class="sm" id="snd">🔊</button>
+    <button class="sm" id="menuBtn">☰</button>
+  </div>
+  <div id="res"></div>
+  <div id="goal"><i></i></div>
+</div>
+
+<div id="modes" class="hidden">
+  <button data-mode="pol" title="Политическая карта">🗺️</button>
+  <button data-mode="dip" title="Дипломатическая карта">🤝</button>
+  <button data-mode="mil" title="Карта военной мощи">⚔️</button>
+</div>
+
+<div id="sheet" class="box hidden">
+  <div id="sheetHead">
+    <div id="sheetTitle"></div>
+    <button class="sm" id="minBtn">▾</button>
+    <button class="sm" id="closeBtn">✕</button>
+  </div>
+  <div id="tabs"></div>
+  <div id="body"></div>
+</div>
+
+<button id="mine" class="hidden">🏛️ Моя держава</button>
+<div id="news" class="box hidden"><div id="newsList"></div><button class="sm" id="newsAll">📜</button></div>
+<div id="toast"></div>
+<div id="modal" class="hidden"><div id="card"></div></div>
+<div id="loading"><div class="spin"></div><div id="loadText">Инициализация глобальной карты...</div></div>
+
+<script>
+if (window.Telegram && window.Telegram.WebApp) {
+  window.Telegram.WebApp.ready();
+  window.Telegram.WebApp.expand();
+  if (window.Telegram.WebApp.disableVerticalSwipes) {
+    window.Telegram.WebApp.disableVerticalSwipes();
+  }
+}
+'use strict';
+/* ================= ДАННЫЕ ================= */
+const META = {};
+`Russia|Россия|ru;China|Китай|cn;United States of America|США|us;Canada|Канада|ca;Brazil|Бразилия|br;Australia|Австралия|au;India|Индия|in;Argentina|Аргентина|ar;Kazakhstan|Казахстан|kz;Algeria|Алжир|dz;Dem. Rep. Congo|ДР Конго|cd;Saudi Arabia|Саудовская Аравия|sa;Mexico|Мексика|mx;Indonesia|Индонезия|id;Sudan|Судан|sd;S. Sudan|Южный Судан|ss;Libya|Ливия|ly;Iran|Иран|ir;Mongolia|Монголия|mn;Peru|Перу|pe;Chad|Чад|td;Niger|Нигер|ne;Angola|Ангола|ao;Mali|Мали|ml;South Africa|ЮАР|za;Colombia|Колумбия|co;Ethiopia|Эфиопия|et;Bolivia|Боливия|bo;Mauritania|Мавритания|mr;Egypt|Египет|eg;Tanzania|Танзания|tz;Nigeria|Нигерия|ng;Venezuela|Венесуэла|ve;Pakistan|Пакистан|pk;Namibia|Намибия|na;Mozambique|Мозамбик|mz;Turkey|Турция|tr;Chile|Чили|cl;Zambia|Замбия|zm;Myanmar|Мьянма|mm;Afghanistan|Афганистан|af;Somalia|Сомали|so;Somaliland|Сомалиленд|xx;Central African Rep.|ЦАР|cf;Ukraine|Украина|ua;Madagascar|Мадагаскар|mg;Botswana|Ботсвана|bw;Kenya|Кения|ke;France|Франция|fr;Yemen|Йемен|ye;Thailand|Таиланд|th;Spain|Испания|es;Turkmenistan|Туркменистан|tm;Cameroon|Камерун|cm;Papua New Guinea|Папуа — Новая Гвинея|pg;Sweden|Швеция|se;Uzbekistan|Узбекистан|uz;Morocco|Марокко|ma;W. Sahara|Западная Сахара|eh;Iraq|Ирак|iq;Paraguay|Парагвай|py;Zimbabwe|Зимбабве|zw;Japan|Япония|jp;Germany|Германия|de;Congo|Респ. Конго|cg;Finland|Финляндия|fi;Malaysia|Малайзия|my;Vietnam|Вьетнам|vn;Norway|Норвегия|no;Côte d'Ivoire|Кот-д'Ивуар|ci;Poland|Польша|pl;Oman|Оман|om;Italy|Италия|it;Philippines|Филиппины|ph;Ecuador|Эквадор|ec;Burkina Faso|Буркина-Фасо|bf;New Zealand|Новая Зеландия|nz;Gabon|Габон|ga;Guinea|Гвинея|gn;United Kingdom|Великобритания|gb;Uganda|Уганда|ug;Ghana|Гана|gh;Romania|Румыния|ro;Laos|Лаос|la;Guyana|Гайана|gy;Suriname|Суринам|sr;Belarus|Беларусь|by;Kyrgyzstan|Кыргызстан|kg;Senegal|Сенегал|sn;Syria|Сирия|sy;Cambodia|Камбоджа|kh;Uruguay|Уругвай|uy;Tunisia|Тунис|tn;Bangladesh|Бангладеш|bd;Nepal|Непал|np;Tajikistan|Таджикистан|tj;Greece|Греция|gr;Nicaragua|Никарагуа|ni;Eritrea|Эритрея|er;North Korea|КНДР|kp;Malawi|Малави|mw;Benin|Бенин|bj;Honduras|Гондурас|hn;Liberia|Либерия|lr;Bulgaria|Болгария|bg;Cuba|Куба|cu;Guatemala|Гватемала|gt;Iceland|Исландия|is;South Korea|Южная Корея|kr;Hungary|Венгрия|hu;Portugal|Португалия|pt;Jordan|Иордания|jo;Serbia|Сербия|rs;Azerbaijan|Азербайджан|az;Austria|Австрия|at;United Arab Emirates|ОАЭ|ae;Czechia|Чехия|cz;Panama|Панама|pa;Sierra Leone|Сьерра-Леоне|sl;Ireland|Ирландия|ie;Georgia|Грузия|ge;Sri Lanka|Шри-Ланка|lk;Lithuania|Литва|lt;Latvia|Латвия|lv;Togo|Того|tg;Croatia|Хорватия|hr;Bosnia and Herz.|Босния и Герцеговина|ba;Costa Rica|Коста-Рика|cr;Slovakia|Словакия|sk;Dominican Rep.|Доминиканская Респ.|do;Estonia|Эстония|ee;Denmark|Дания|dk;Netherlands|Нидерланды|nl;Switzerland|Швейцария|ch;Bhutan|Бутан|bt;Guinea-Bissau|Гвинея-Бисау|gw;Moldova|Молдова|md;Belgium|Бельгия|be;Lesotho|Лесото|ls;Armenia|Армения|am;Solomon Is.|Соломоновы О-ва|sb;Albania|Албания|al;Eq. Guinea|Экваториальная Гвинея|gq;Burundi|Бурунди|bi;Haiti|Гаити|ht;Rwanda|Руанда|rw;Macedonia|Северная Македония|mk;Djibouti|Джибути|dj;Belize|Белиз|bz;Israel|Израиль|il;Palestine|Палестина|ps;El Salvador|Сальвадор|sv;Slovenia|Словения|si;Fiji|Фиджи|fj;Kuwait|Кувейт|kw;eSwatini|Эсватини|sz;Timor-Leste|Восточный Тимор|tl;Bahamas|Багамы|bs;Montenegro|Черногория|me;Vanuatu|Вануату|vu;Qatar|Катар|qa;Gambia|Гамбия|gm;Jamaica|Ямайка|jm;Lebanon|Ливан|lb;Cyprus|Кипр|cy;N. Cyprus|Северный Кипр|xx;Brunei|Бруней|bn;Trinidad and Tobago|Тринидад и Тобаго|tt;Luxembourg|Люксембург|lu;Greenland|Гренландия|gl;Kosovo|Косово|xk;Taiwan|Тайвань|tw;Puerto Rico|Пуэрто-Рико|pr;New Caledonia|Новая Каледония|nc;Falkland Is.|Фолклендские о-ва|fk;Fr. S. Antarctic Lands|Фр. Южные территории|tf`
+.split(';').forEach(s=>{const [en,ru,iso]=s.split('|');META[en]={ru,iso}});
+
+/* золото, доход, пехота, танки, авиация, боеголовки, наука, наука/д */
+const MAJORS = {
+ "United States of America":[5000,250,1000,500,200,100,400,15],"China":[4500,220,1500,400,180,80,360,14],
+ "Russia":[2500,110,800,600,150,150,250,8],"India":[2000,100,1200,300,100,40,200,9],"Germany":[3000,150,200,150,80,0,300,10],
+ "France":[2500,130,250,120,90,50,280,9],"United Kingdom":[2600,140,200,100,85,45,260,8],"Japan":[3200,160,150,100,120,0,320,11],
+ "South Korea":[1800,110,300,150,70,0,220,10],"Turkey":[1200,70,400,200,60,0,120,5],"Iran":[1000,60,500,150,40,0,100,4],
+ "Saudi Arabia":[2400,120,200,180,90,0,80,3],"Brazil":[1400,90,300,100,50,0,100,4],"Armenia":[800,30,120,45,8,0,100,3],
+ "Ukraine":[900,45,400,120,30,0,100,4],"Israel":[1500,90,150,130,80,20,240,8],"Pakistan":[900,50,600,150,50,30,80,4],
+ "North Korea":[600,30,800,200,40,15,60,2],"Italy":[2000,100,180,90,60,0,200,6],"Canada":[2200,110,100,80,50,0,220,7],
+ "Australia":[1800,95,80,70,60,0,180,6],"Spain":[1500,85,120,60,50,0,150,5],"Poland":[1100,65,200,110,40,0,120,5],
+ "Egypt":[900,50,450,180,60,0,80,3],"South Africa":[900,50,150,60,30,0,90,3],"Mexico":[1100,70,250,80,40,0,100,4],
+ "Indonesia":[1100,65,350,90,40,0,90,4],"Argentina":[800,45,120,50,30,0,80,3],"Kazakhstan":[900,50,100,60,20,0,70,3],"Sweden":[1300,75,60,50,45,0,160,6]
+};
+
+const UNITS = {inf:{n:'Пехота',i:'🪖',p:1,c:8},arm:{n:'Бронетехника',i:'🛡️',p:4,c:30},air:{n:'Авиация',i:'✈️',p:10,c:70}};
+const TECHS = {
+ ind:{n:'Индустриализация',i:'🏭',d:'+25% дохода',c:300},
+ log:{n:'Логистика',i:'🚚',d:'Содержание армии −40%',c:200},
+ tank:{n:'Танковая доктрина',i:'🛡️',d:'Бронетехника +30%',c:350},
+ sky:{n:'Господство в небе',i:'✈️',d:'Авиация +30%',c:450},
+ fort:{n:'Укрепрайоны',i:'🏰',d:'Оборона +30%',c:300},
+ blitz:{n:'Блицкриг',i:'⚡',d:'Фронт движется на 40% быстрее',c:500},
+ reach:{n:'Дальняя проекция',i:'🚢',d:'Война с любой страной мира',c:600},
+ nuke:{n:'Ядерная программа',i:'☢️',d:'Открывает боеголовки (+1 сразу)',c:800},
+ abm:{n:'Щит ПРО',i:'🛰️',d:'60% перехвата ракет',c:900,req:'fort'}
+};
+const DIFF = {easy:{n:'Лёгкий',ai:.75,grace:360,aggr:.5},normal:{n:'Нормальный',ai:1,grace:240,aggr:1},hard:{n:'Сложный',ai:1.3,grace:150,aggr:1.6}};
+const SAVE_KEY = 'gsrt_save_v2';
+const NUKE_COST = 1500, GOAL = 0.4;
+
+/* ================= ЗВУК (Web Audio) ================= */
+const SFX = {
+  ctx:null, muted:false,
+  init(){ if(!this.ctx){const A=window.AudioContext||window.webkitAudioContext; if(A) this.ctx=new A();} if(this.ctx&&this.ctx.state==='suspended') this.ctx.resume(); },
+  tone(f,dur,type='sine',vol=.08,delay=0,to){
+    if(this.muted||!this.ctx) return;
+    const t=this.ctx.currentTime+delay,o=this.ctx.createOscillator(),g=this.ctx.createGain();
+    o.type=type; o.frequency.setValueAtTime(f,t); if(to) o.frequency.exponentialRampToValueAtTime(to,t+dur);
+    g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t+dur+.02);
+  },
+  noise(dur,vol,freq,delay=0){
+    if(this.muted||!this.ctx) return;
+    const c=this.ctx,b=c.createBuffer(1,c.sampleRate*dur,c.sampleRate),d=b.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2);
+    const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
+    s.buffer=b; f.type='lowpass'; f.frequency.value=freq; g.gain.value=vol;
+    s.connect(f).connect(g).connect(c.destination); s.start(c.currentTime+delay);
+  },
+  click(){this.tone(620,.06,'triangle',.05)},
+  buy(){this.tone(520,.08,'square',.03);this.tone(780,.1,'square',.03,.06)},
+  error(){this.tone(160,.15,'sawtooth',.05)},
+  siren(){for(let i=0;i<3;i++){this.tone(380,.45,'sawtooth',.05,i*.9,760);this.tone(760,.45,'sawtooth',.05,i*.9+.45,380)}},
+  capture(){this.noise(.3,.25,900);this.tone(330,.12,'triangle',.07,.05);this.tone(495,.2,'triangle',.07,.15)},
+  peace(){[523,659,784].forEach((f,i)=>this.tone(f,.5,'sine',.06,i*.12))},
+  victory(){[392,523,659,784,659,1046].forEach((f,i)=>this.tone(f,.35,'triangle',.09,i*.16))},
+  launch(){this.tone(90,1.4,'sawtooth',.06,0,600);this.noise(1.4,.12,1500)},
+  boom(){this.noise(2.2,.8,500);this.tone(80,1.6,'sine',.3,0,25)}
+};
+
+/* ================= УТИЛИТЫ ================= */
+const $ = id => document.getElementById(id);
+const fmt = n => { n=Math.floor(n); const a=Math.abs(n); return a>=1e6?(n/1e6).toFixed(1)+'M':a>=1e4?(n/1e3).toFixed(1)+'k':String(n); };
+const flag = iso => (!iso||iso==='xx') ? '🌐 ' : `<img class="flag" src="https://flagcdn.com/w40/${iso}.png" alt="" onerror="this.style.display='none'">`;
+const rnd = (a,b) => a+Math.random()*(b-a);
+const pairKey = (a,b) => a<b ? a+'|'+b : b+'|'+a;
+
+/* ================= ИГРА ================= */
+const game = {
+  T:{}, ids:[], N:{}, rel:{}, pact:{}, ally:{}, truce:{}, wars:[], news:[],
+  player:null, sel:null, day:0, speed:0, diff:'normal', mode:'pol', tab:'eco', qty:1,
+  won:false, over:false, acc:0, last:0, fx:[], shake:0, modalQ:[], modalOpen:false, ready:false, flags:{},
+
+  /* ---------- запуск ---------- */
+  init(){
+    this.cv=$('map'); this.ctx=this.cv.getContext('2d');
+    this.tr=d3.zoomIdentity;
+    this.zoom=d3.zoom().scaleExtent([.8,16]).clickDistance(8).on('zoom',e=>{this.tr=e.transform});
+    d3.select(this.cv).call(this.zoom).on('dblclick.zoom',null);
+    this.cv.addEventListener('click',e=>this.onMapClick(e));
+    window.addEventListener('resize',()=>{ if(this.ready){this.layout();} });
+    this.bindUI(); this.load();
+  },
+
+  async load(){
+    try{
+      let data;
+      for(const u of ['https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json','https://unpkg.com/world-atlas@2/countries-110m.json']){
+        try{ const r=await fetch(u); if(r.ok){data=await r.json();break;} }catch(e){}
+      }
+      if(!data) throw new Error('нет карты');
+      const geoms=data.objects.countries.geometries;
+      const fc=topojson.feature(data,data.objects.countries);
+      const nb=topojson.neighbors(geoms);
+      const names=fc.features.map(f=>f.properties.name);
+      let maxA=0; fc.features.forEach(f=>{ if(f.properties.name!=='Antarctica') maxA=Math.max(maxA,d3.geoArea(f)) });
+      fc.features.forEach((f,i)=>{
+        const id=names[i]; if(id==='Antarctica') return;
+        const m=META[id]||{ru:id,iso:'xx'}, size=Math.max(.01,d3.geoArea(f)/maxA), mj=MAJORS[id];
+        // центр берём по крупнейшему куску (иначе США и Франция "уезжают" в океан)
+        let main=f.geometry;
+        if(main.type==='MultiPolygon') main=main.coordinates.map(c=>({type:'Polygon',coordinates:c})).sort((a,b)=>d3.geoArea(b)-d3.geoArea(a))[0];
+        this.T[id]={id,ru:m.ru,iso:m.iso,f,main,size,center:d3.geoCentroid(main),hue:(i*137.508)%360,
+          adj:nb[i].map(j=>names[j]).filter(n=>n!=='Antarctica'),
+          inc:mj?mj[1]:Math.floor(12+size*60), sciInc:mj?mj[7]:Math.floor(1+size*3), owner:id, unrest:0};
+        this.ids.push(id);
+      });
+      // морские "соседи": близкие страны и острова
+      this.ids.forEach(a=>this.ids.forEach(b=>{
+        if(a===b) return; const d=d3.geoDistance(this.T[a].center,this.T[b].center);
+        const lim=(this.T[a].adj.length===0||this.T[b].adj.length===0)?.3:.1;
+        if(d<lim && !this.T[a].adj.includes(b)){ this.T[a].adj.push(b); if(!this.T[b].adj.includes(a)) this.T[b].adj.push(a); }
+      }));
+      this.fc={type:'FeatureCollection',features:this.ids.map(id=>this.T[id].f)};
+      this.newWorld(); this.layout(); this.ready=true;
+      $('loading').classList.add('hidden');
+      requestAnimationFrame(t=>this.loop(t));
+      this.startScreen();
+    }catch(e){
+      console.error(e);
+      $('loadText').innerHTML='Не удалось загрузить карту.<br>Проверьте интернет и обновите страницу.';
+    }
+  },
+
+  newWorld(){
+    this.N={}; this.rel={}; this.pact={}; this.ally={}; this.truce={}; this.wars=[]; this.news=[]; this.fx=[];
+    this.day=0; this.player=null; this.sel=null; this.won=false; this.over=false; this.speed=0; this.modalQ=[];
+    this.ids.forEach(id=>{
+      const t=this.T[id], m=MAJORS[id]; t.owner=id; t.unrest=0;
+      this.N[id]={id, gold:m?m[0]:Math.floor(200+t.size*1500), sci:m?m[6]:Math.floor(10+t.size*80),
+        inf:m?m[2]:Math.floor(30+t.size*150), arm:m?m[3]:Math.floor(4+t.size*30), air:m?m[4]:Math.floor(1+t.size*8), nuk:m?m[5]:0,
+        fac:0, lab:0, tech:{}, cap:id, alive:true, aggr:rnd(.2,1), nukeDay:0};
+      const n=this.N[id];
+      if(n.nuk) n.tech.nuke=1;
+      if(id==='United States of America') n.tech.reach=1;
+    });
+    // стартовые блоки и отношения
+    const bloc=(list,v)=>list.forEach(a=>list.forEach(b=>{ if(a<b&&this.N[a]&&this.N[b]) this.rel[pairKey(a,b)]=v }));
+    bloc(['United States of America','United Kingdom','France','Germany','Canada','Italy','Poland','Spain','Turkey'],50);
+    bloc(['China','Russia','Iran','North Korea','Belarus'],45);
+    [['United States of America','Japan'],['United States of America','South Korea'],['Russia','Armenia'],['Russia','Kazakhstan'],['United Kingdom','Australia']]
+      .forEach(([a,b])=>{ if(this.N[a]&&this.N[b]) this.rel[pairKey(a,b)]=45 });
+    [['United States of America','Canada'],['United States of America','United Kingdom'],['France','Germany'],['Russia','Belarus'],['United States of America','Japan']]
+      .forEach(([a,b])=>{ if(this.N[a]&&this.N[b]) this.ally[pairKey(a,b)]=1 });
+  },
+
+  layout(){
+    this.W=innerWidth; this.H=innerHeight; this.dpr=Math.min(devicePixelRatio||1,2);
+    this.cv.width=this.W*this.dpr; this.cv.height=this.H*this.dpr;
+    this.proj=d3.geoNaturalEarth1().fitExtent([[10,60],[this.W-10,this.H-60]],this.fc);
+    const gp=d3.geoPath(this.proj);
+    this.ids.forEach(id=>{
+      const t=this.T[id]; t.p=new Path2D(gp(t.f)); [t.x,t.y]=this.proj(t.center); t.b=gp.bounds(t.main);
+      t.pts=[]; const g=t.main; (g.type==='Polygon'?[g.coordinates[0]]:[]).forEach(r=>r.forEach(c=>t.pts.push(this.proj(c))));
+      if(!t.pts.length) t.pts=[[t.x,t.y]];
+    });
+    const b=gp.bounds(this.fc), mh=b[1][1]-b[0][1];
+    const k=Math.max(1,Math.min(3.5,this.H*.55/mh)); // на телефоне сразу крупнее
+    d3.select(this.cv).call(this.zoom.transform,d3.zoomIdentity.translate(this.W/2*(1-k),this.H/2*(1-k)).scale(k));
+    this.zoom.translateExtent([[-this.W*.3,-this.H*.3],[this.W*1.3,this.H*1.3]]);
+  },
+
+  flyTo(id){
+    const t=this.T[id]; if(!t) return;
+    const size=Math.max(t.b[1][0]-t.b[0][0],t.b[1][1]-t.b[0][1],8);
+    const k=Math.max(1.5,Math.min(9,Math.min(this.W,this.H)*.4/size));
+    const cy=this.W<768?this.H*.34:this.H/2;
+    d3.select(this.cv).transition().duration(900).ease(d3.easeCubicInOut)
+      .call(this.zoom.transform,d3.zoomIdentity.translate(this.W/2-t.x*k,cy-t.y*k).scale(k));
+  },
+
+  /* ---------- расчёты ---------- */
+  lands(n){ return this.ids.filter(id=>this.T[id].owner===n) },
+  power(n){ const x=this.N[n]; return x.inf+x.arm*4*(x.tech.tank?1.3:1)+x.air*10*(x.tech.sky?1.3:1) },
+  income(n){
+    const x=this.N[n]; let v=x.fac*5;
+    this.ids.forEach(id=>{const t=this.T[id]; if(t.owner===n) v+=t.inc*(id===n?1:.7)*(1-.6*t.unrest)});
+    const trade=this.ids.filter(o=>o!==n&&this.N[o].alive&&(this.ally[pairKey(n,o)]||this.pact[pairKey(n,o)]>this.day)).length;
+    v*=(x.tech.ind?1.25:1)*(1+Math.min(trade,8)*.03);
+    if(this.player&&n!==this.player) v*=DIFF[this.diff].ai;
+    return v;
+  },
+  sciIncome(n){ return this.lands(n).reduce((s,id)=>s+this.T[id].sciInc*(id===n?1:.5),0)+this.N[n].lab },
+  upkeep(n){ return this.power(n)*(this.N[n].tech.log?.0036:.006) },
+  getRel(a,b){ return this.rel[pairKey(a,b)]||0 },
+  addRel(a,b,v){ const k=pairKey(a,b); this.rel[k]=Math.max(-100,Math.min(100,(this.rel[k]||0)+v)) },
+  warsOf(n){ return this.wars.filter(w=>w.a===n||w.d===n||w.aa.includes(n)||w.da.includes(n)) },
+  side(w,n){ return (w.a===n||w.aa.includes(n))?1:(w.d===n||w.da.includes(n))?-1:0 },
+  warBetween(a,b){ return this.wars.find(w=>this.side(w,a)*this.side(w,b)===-1) },
+  borders(a,b){ return this.lands(a).some(id=>this.T[id].adj.some(j=>this.T[j].owner===b)) },
+  reachable(a,b){ return this.N[a].tech.reach||this.borders(a,b) },
+  allies(n){ return this.ids.filter(o=>o!==n&&this.N[o].alive&&this.ally[pairKey(n,o)]) },
+
+  /* ---------- дипломатия и война ---------- */
+  declareWar(a,d){
+    const A=this.N[a],D=this.N[d];
+    if(!A.alive||!D.alive||a===d||this.warBetween(a,d)) return false;
+    const k=pairKey(a,d);
+    if(this.pact[k]>this.day||this.ally[k]) { // вероломство
+      this.ids.forEach(o=>{ if(o!==a&&this.N[o].alive) this.addRel(a,o,-15) });
+      delete this.pact[k]; delete this.ally[k];
+    }
+    this.addRel(a,d,-80);
+    const w={a,d,aa:[],da:[],p:0,start:this.day,tA:null,tD:null};
+    this.wars.push(w);
+    this.say(`🔥 ${this.tag(a)} объявляет войну: ${this.tag(d)}`,d,'war');
+    this.allies(d).forEach(o=>{
+      if(o===a||this.ally[pairKey(o,a)]||this.side(w,o)) return;
+      if(o===this.player){ this.askJoin(w,d,a); return; }
+      w.da.push(o); this.say(`🤝 ${this.tag(o)} вступает в войну за ${this.tag(d)}`,o,'war');
+    });
+    if(d===this.player){
+      SFX.siren(); this.flyTo(a);
+      this.modal({color:'var(--red)',title:'🚨 НАПАДЕНИЕ!',
+        html:`<p>${this.tag(a)} объявляет вам войну!</p><p>Враг <b style="color:var(--red)">${fmt(this.power(a))}</b> ⚔️ <b style="color:var(--green)">${fmt(this.power(d))}</b> Вы</p><p class="note">Игра на паузе. Наберите армию, предложите мир или примите бой.</p>`,
+        buttons:[{t:'⚔️ Принять бой',c:'war',f:()=>{this.select(a);this.setSpeed(1)}},{t:'🪖 Сначала подготовиться',f:()=>{this.select(d);this.tab='army';this.render()}}]});
+    }
+    return true;
+  },
+  askJoin(w,friend,enemy){
+    this.modal({title:'🤝 Союзник просит помощи',html:`<p>${this.tag(enemy)} напал на вашего союзника ${this.tag(friend)}.</p>`,
+      buttons:[{t:'Вступить в войну',c:'war',f:()=>{ if(this.wars.includes(w)&&!this.side(w,this.player)){w.da.push(this.player);this.addRel(this.player,friend,20);SFX.siren()} }},
+               {t:'Бросить союзника',f:()=>{delete this.ally[pairKey(this.player,friend)];this.addRel(this.player,friend,-50)}}]});
+  },
+  makePeace(w,payer,taker,share){
+    const i=this.wars.indexOf(w); if(i<0) return;
+    this.wars.splice(i,1);
+    let sum=0;
+    if(share){ sum=Math.floor(this.N[payer].gold*share); this.N[payer].gold-=sum; this.N[taker].gold+=sum; }
+    [w.a,...w.aa].forEach(x=>[w.d,...w.da].forEach(y=>{this.truce[pairKey(x,y)]=this.day+180}));
+    this.say(`🕊️ Мир: ${this.tag(w.a)} и ${this.tag(w.d)}${sum?` · репарации ${fmt(sum)} 🪙`:''}`,w.d,'peace');
+    if(this.side(w,this.player)) SFX.peace();
+  },
+  offerPeace(enemy,kind){
+    const me=this.player, w=this.warBetween(me,enemy); if(!w) return;
+    if(w.a!==me&&w.d!==me){ // выход союзника из чужой войны
+      w.aa=w.aa.filter(x=>x!==me); w.da=w.da.filter(x=>x!==me); this.toast('Вы вышли из войны'); return;
+    }
+    if(w.a!==enemy&&w.d!==enemy) return this.toast('Переговоры ведутся только с лидером коалиции');
+    const ratio=(this.power(me)+1)/(this.power(enemy)+1), front=(w.a===me?w.p:-w.p), long=this.day-w.start;
+    const ok = kind==='white' ? (ratio>.75||long>150) && long>15
+             : kind==='demand' ? ratio*(1+front/150)>2
+             : ratio<4 && long>5;
+    if(!ok){ SFX.error(); return this.toast('✋ Противник отклоняет предложение'); }
+    if(kind==='white') this.makePeace(w);
+    else if(kind==='demand') this.makePeace(w,enemy,me,.5);
+    else this.makePeace(w,me,enemy,.4);
+    this.toast('🕊️ Мир подписан. Перемирие 180 дней');
+  },
+  diplomacy(act,o){
+    const me=this.player,k=pairKey(me,o),r=this.getRel(me,o),P=this.N[me];
+    if(act==='gift'){ if(P.gold<300) return; P.gold-=300; this.N[o].gold+=300; this.addRel(me,o,15); this.toast('🎁 Отношения +15'); }
+    if(act==='pact'){ if(r<0) return this.no(); this.pact[k]=this.day+360; this.addRel(me,o,10); this.say(`📜 Пакт о ненападении: ${this.tag(me)} и ${this.tag(o)}`,o,'peace'); SFX.peace(); }
+    if(act==='ally'){ if(r<40||this.allies(me).length>=4) return this.no(); this.ally[k]=1; this.addRel(me,o,20); this.say(`🤝 Альянс: ${this.tag(me)} и ${this.tag(o)}`,o,'peace'); SFX.peace(); }
+    if(act==='unally'){ delete this.ally[k]; this.addRel(me,o,-30); this.say(`💔 Альянс расторгнут: ${this.tag(o)}`,o); }
+    if(act==='call'){
+      const w=this.wars.find(x=>(x.a===me||x.d===me)&&!this.side(x,o)); if(!w||r<40) return this.no();
+      const enemy=w.a===me?w.d:w.a; if(this.ally[pairKey(o,enemy)]) return this.no();
+      (w.a===me?w.aa:w.da).push(o); this.say(`🤝 ${this.tag(o)} присоединяется к вашей войне`,o,'war');
+    }
+  },
+  no(){ SFX.error(); this.toast('✋ Отказ: улучшите отношения'); },
+
+  /* ---------- ядерный удар ---------- */
+  nuke(from,to){
+    const A=this.N[from]; if(A.nuk<1||this.day<A.nukeDay||!this.N[to].alive) return false;
+    A.nuk--; A.nukeDay=this.day+20;
+    const s=this.T[A.cap], e=this.T[this.N[to].cap];
+    SFX.launch();
+    this.say(`☢️ ${this.tag(from)} запускает ракету по ${this.tag(to)}!`,to,'nuke');
+    const blocked=this.N[to].tech.abm && Math.random()<.6;
+    // урон считается сразу, анимация только показывает его (сохранение не теряет удар)
+    if(!blocked){
+      const D=this.N[to]; D.inf*=.65; D.arm*=.65; D.air*=.7; D.fac=Math.floor(D.fac*.7); e.unrest=1;
+      const w=this.warBetween(from,to); if(w) w.p=Math.max(-95,Math.min(95,w.p+this.side(w,from)*25));
+    }
+    this.ids.forEach(o=>{ if(o!==from&&o!==to&&this.N[o].alive) this.addRel(from,o,-20) });
+    this.fx.push({type:'missile',x1:s.x,y1:s.y,x2:e.x,y2:e.y,t:0,dur:1.8,done:()=>{
+      if(blocked){ this.burst(e.x,e.y,'#38bdf8',30); this.toast('🛰️ Ракета перехвачена!'); SFX.capture(); return; }
+      this.fx.push({type:'blast',x:e.x,y:e.y,t:0,dur:2.4});
+      this.burst(e.x,e.y,'#fbbf24',60); this.shake=18; SFX.boom();
+    }});
+    // ответный удар
+    if(this.N[to].nuk>0 && this.day>=this.N[to].nukeDay) setTimeout(()=>{ if(this.warBetween(from,to)) this.nuke(to,from) },2200);
+    return true;
+  },
+
+  /* ---------- игровой день ---------- */
+  tick(){
+    this.day++;
+    this.ids.forEach(id=>{ const t=this.T[id]; if(t.unrest>0) t.unrest=Math.max(0,t.unrest-.005) });
+    const alive=this.ids.filter(id=>this.N[id].alive);
+    alive.forEach(id=>{
+      const n=this.N[id];
+      n.gold+=this.income(id)-this.upkeep(id); n.sci+=this.sciIncome(id);
+      if(n.gold<0){ n.gold=0; n.inf*=.995; n.arm*=.995; n.air*=.995; }
+    });
+    if(this.day%10===0){
+      for(const k in this.rel){ if(!this.ally[k]) this.rel[k]*=.985 }
+    }
+    this.wars.slice().forEach(w=>this.battle(w));
+    alive.forEach((id,i)=>{ if(id!==this.player&&this.N[id].alive&&(this.day+i)%12===0) this.ai(id) });
+    this.checkEnd();
+    if(this.day%10===0) this.save();
+  },
+
+  battle(w){
+    if(!this.wars.includes(w)) return;
+    w.aa=w.aa.filter(x=>this.N[x].alive); w.da=w.da.filter(x=>this.N[x].alive);
+    const eff=n=>this.power(n)/Math.max(1,this.warsOf(n).length);
+    const A=eff(w.a)+w.aa.reduce((s,n)=>s+eff(n)*.5,0);
+    const D=eff(w.d)+w.da.reduce((s,n)=>s+eff(n)*.5,0);
+    // потери пропорциональны силе противника
+    const hit=(lead,helpers,dmg,total)=>[lead,...helpers].forEach((n,i)=>{
+      const share=eff(n)*(i?.5:1)/(total||1), p=this.power(n); if(p<=0) return;
+      const m=Math.max(0,1-dmg*share/p); const x=this.N[n]; x.inf*=m; x.arm*=m; x.air*=m;
+    });
+    hit(w.a,w.aa,D*.007,A); hit(w.d,w.da,A*.007,D);
+
+    const atk=w.p>=0?A:D, fort=this.N[w.p>=0?w.d:w.a].tech.fort?1.3:1;
+    const ratio=A+D>0 ? A/(A+D*(w.p>=0?1.15*fort:1/(1.15*fort))) : .5;
+    this.pickTargets(w);
+    const tgt=this.T[w.p>=0?w.tA:w.tD]; if(!tgt) return this.makePeace(w);
+    let v=(ratio-.5)*18+rnd(-1.2,1.2);
+    if(this.N[v>0?w.a:w.d].tech.blitz) v*=1.4;
+    if(atk>0) v/=.8+tgt.size*1.4;
+    w.p=Math.max(-100,Math.min(100,w.p+v));
+    if(Math.abs(w.p)>=100){
+      const win=w.p>0?w.a:w.d, lose=w.p>0?w.d:w.a, land=w.p>0?w.tA:w.tD;
+      w.p=0; this.capture(win,lose,land);
+    } else if(this.day-w.start>360 && w.a!==this.player && w.d!==this.player) this.makePeace(w);
+  },
+
+  pickTargets(w){
+    const pick=(att,def)=>{
+      const mine=this.lands(att), theirs=this.lands(def);
+      const near=theirs.filter(id=>this.T[id].adj.some(j=>this.T[j].owner===att));
+      const c=this.T[this.N[att].cap].center;
+      return (near.length?near:theirs).sort((a,b)=>d3.geoDistance(c,this.T[a].center)-d3.geoDistance(c,this.T[b].center))[0]||null;
+    };
+    if(!w.tA||this.T[w.tA].owner!==w.d) w.tA=pick(w.a,w.d);
+    if(!w.tD||this.T[w.tD].owner!==w.a) w.tD=pick(w.d,w.a);
+  },
+
+  capture(win,lose,land){
+    const t=this.T[land], L=this.N[lose], W=this.N[win];
+    t.owner=win; t.unrest=1;
+    this.burst(t.x,t.y,this.color(win),45); this.fx.push({type:'ring',x:t.x,y:t.y,t:0,dur:1.2});
+    const mine=win===this.player||lose===this.player;
+    if(mine) SFX.capture();
+    const rest=this.lands(lose);
+    if(rest.length){
+      if(L.cap===land){ const loot=Math.floor(L.gold*.3); L.gold-=loot; W.gold+=loot; L.cap=rest.sort((a,b)=>this.T[b].inc-this.T[a].inc)[0]; }
+      this.say(`🚩 ${this.tag(win)} захватывает: ${flag(t.iso)}${t.ru}`,land,'war');
+      if(mine) this.toast(win===this.player?`🚩 ${t.ru} — ваша!`:`⚠️ Потеряна территория: ${t.ru}`);
+      return;
+    }
+    // полная капитуляция
+    const loot=Math.floor(L.gold*.6); W.gold+=loot; W.sci+=L.sci*.3; L.gold=0; L.inf=L.arm=L.air=L.nuk=0; L.alive=false;
+    this.wars=this.wars.filter(w=>w.a!==lose&&w.d!==lose);
+    this.wars.forEach(w=>{w.aa=w.aa.filter(x=>x!==lose);w.da=w.da.filter(x=>x!==lose)});
+    for(const k in this.ally) if(k.split('|').includes(lose)) delete this.ally[k];
+    this.say(`🏳️ ${this.tag(lose)} капитулирует перед: ${this.tag(win)}`,land,'war');
+    if(win===this.player){
+      SFX.victory();
+      this.modal({color:'var(--green)',title:'🏆 ПОБЕДА!',html:`<p>${this.tag(lose)} капитулирует!</p><p>Трофеи: <b style="color:var(--gold)">${fmt(loot)} 🪙</b></p>`,buttons:[{t:'Продолжить',c:'good'}]});
+    }
+  },
+
+  checkEnd(){
+    if(!this.player||this.over) return;
+    const own=this.lands(this.player).length, need=Math.ceil(this.ids.length*GOAL);
+    if(own===0){
+      this.over=true; this.setSpeed(0); this.wipe();
+      this.modal({color:'var(--red)',title:'💥 ПОРАЖЕНИЕ',html:`<p>Ваша держава пала на ${this.day}-й день.</p>`,buttons:[{t:'🔄 Новая игра',c:'gold',f:()=>this.restart()}]});
+    } else if(own>=need&&!this.won){
+      this.won=true; this.setSpeed(0); SFX.victory();
+      for(let i=0;i<14;i++) setTimeout(()=>{const t=this.T[this.lands(this.player)[i*3%own]]; if(t) this.burst(t.x,t.y,`hsl(${i*47},90%,60%)`,40)},i*220);
+      this.modal({color:'var(--gold)',title:'👑 МИРОВОЕ ГОСПОДСТВО',html:`<p>${this.tag(this.player)} правит миром!</p><p>Территорий: <b>${own}</b><br>Дней правления: <b>${this.day}</b><br>Сложность: <b>${DIFF[this.diff].n}</b></p>`,
+        buttons:[{t:'Играть дальше',c:'good'},{t:'🔄 Новая игра',f:()=>this.restart()}]});
+    }
+  },
+
+  /* ---------- ИИ ---------- */
+  ai(id){
+    const n=this.N[id], D=DIFF[this.diff], wars=this.warsOf(id), atWar=wars.length>0;
+    // экономика
+    let budget=n.gold*(atWar?.9:.5);
+    const facCost=this.facCost(id);
+    if(!atWar&&budget>facCost&&n.fac<25&&Math.random()<.5){ n.gold-=facCost; budget-=facCost; n.fac++; }
+    if(this.upkeep(id)<this.income(id)*(atWar?.8:.45)){
+      const u=Math.random(); const key=u<.4?'inf':u<.75?'arm':'air';
+      // не закупаемся сверх того, что экономика способна содержать
+      const room=(this.income(id)*(atWar?.8:.45)-this.upkeep(id))/.006/UNITS[key].p;
+      const q=Math.floor(Math.min(budget*.7/UNITS[key].c,room+1));
+      if(q>0){ n[key]+=q; n.gold-=q*UNITS[key].c; }
+    }
+    const avail=Object.keys(TECHS).filter(k=>!n.tech[k]&&k!=='nuke'&&k!=='reach'&&(!TECHS[k].req||n.tech[TECHS[k].req]));
+    if(avail.length){ const k=avail[Math.floor(Math.random()*avail.length)]; if(n.sci>=TECHS[k].c){ n.sci-=TECHS[k].c; n.tech[k]=1; } }
+    // дипломатия
+    const neigh=[...new Set(this.lands(id).flatMap(l=>this.T[l].adj.map(j=>this.T[j].owner)))].filter(o=>o!==id);
+    if(Math.random()<.12&&neigh.length){
+      const o=neigh[Math.floor(Math.random()*neigh.length)], k=pairKey(id,o);
+      if(!this.warBetween(id,o)){
+        this.addRel(id,o,rnd(-8,14)*(1.2-n.aggr*.5));
+        if(o!==this.player&&this.getRel(id,o)>40&&!this.ally[k]&&this.allies(id).length<2&&this.allies(o).length<3){
+          this.ally[k]=1; this.say(`🤝 Альянс: ${this.tag(id)} и ${this.tag(o)}`,o,'peace');
+        }
+        if(o===this.player&&this.getRel(id,o)>30&&!this.ally[k]&&!(this.pact[k]>this.day)&&Math.random()<.3){
+          this.modal({title:'📜 Дипломатическое предложение',html:`<p>${this.tag(id)} предлагает пакт о ненападении на год.</p>`,
+            buttons:[{t:'Подписать',c:'good',f:()=>{this.pact[k]=this.day+360;this.addRel(id,o,10)}},{t:'Отклонить',f:()=>this.addRel(id,o,-10)}]});
+        }
+      }
+    }
+    // мир с игроком, если проигрывает
+    const pw=this.player&&wars.find(w=>(w.a===id&&w.d===this.player)||(w.d===id&&w.a===this.player));
+    if(pw&&this.day-pw.start>40&&this.power(id)<this.power(this.player)*.5&&Math.random()<.2&&n.gold>100){
+      this.modal({color:'var(--green)',title:'🕊️ Враг просит мира',html:`<p>${this.tag(id)} предлагает репарации <b>${fmt(n.gold*.4)} 🪙</b></p>`,
+        buttons:[{t:'Принять мир',c:'good',f:()=>this.makePeace(pw,id,this.player,.4)},{t:'Продолжать войну',c:'war'}]});
+    }
+    // отчаяние: ядерное оружие
+    if(atWar&&n.nuk>0&&Math.random()<.04*D.aggr){
+      const w=wars.find(x=>(x.a===id&&x.p<-60)||(x.d===id&&x.p>60));
+      if(w) this.nuke(id,w.a===id?w.d:w.a);
+    }
+    // война: после "мирного периода", не более нескольких одновременно
+    const maxWars=Math.min(7,2+Math.floor((this.day-D.grace)/200));
+    if(this.day<D.grace||atWar||this.wars.length>=maxWars||Math.random()>n.aggr*.18*D.aggr) return;
+    const targets=neigh.filter(o=>{
+      const k=pairKey(id,o);
+      if(!this.N[o].alive||this.ally[k]||this.pact[k]>this.day||this.truce[k]>this.day||this.getRel(id,o)>15) return false;
+      if(o===this.player&&this.day<D.grace*1.5) return false;
+      const def=this.power(o)+this.allies(o).reduce((s,a)=>s+this.power(a)*.5,0);
+      return this.power(id)>def*1.6 && !(n.nuk===0&&this.N[o].nuk>0);
+    });
+    if(targets.length) this.declareWar(id,targets.sort((a,b)=>this.power(a)-this.power(b))[0]);
+  },
+
+  /* ---------- действия игрока ---------- */
+  facCost(n){ return Math.floor(250*Math.pow(1.12,this.N[n].fac)) },
+  labCost(n){ return Math.floor(200*Math.pow(1.15,this.N[n].lab)) },
+  act(a,arg){
+    const me=this.player, P=me&&this.N[me], o=this.sel&&this.T[this.sel]&&this.T[this.sel].owner;
+    if(a==='play') return this.choose(this.sel);
+    if(a==='qty'){ this.qty=+arg; return SFX.click(); }
+    if(!P||!P.alive||this.over) return;
+    SFX.click();
+    if(a==='unit'){ const u=UNITS[arg], q=this.qty||Math.floor(P.gold/u.c); if(q<1||P.gold<q*u.c) return; P.gold-=q*u.c; P[arg]+=q; SFX.buy(); this.sparkAt(P.cap); }
+    if(a==='fac'){ const c=this.facCost(me); if(P.gold<c) return; P.gold-=c; P.fac++; SFX.buy(); this.sparkAt(P.cap); }
+    if(a==='lab'){ const c=this.labCost(me); if(P.gold<c) return; P.gold-=c; P.lab++; SFX.buy(); this.sparkAt(P.cap); }
+    if(a==='tech'){ const t=TECHS[arg]; if(P.tech[arg]||P.sci<t.c) return; P.sci-=t.c; P.tech[arg]=1; if(arg==='nuke') P.nuk++; SFX.peace(); this.say(`🔬 Изучено: ${t.n}`,P.cap,'peace'); }
+    if(a==='warhead'){ if(P.gold<NUKE_COST||!P.tech.nuke) return; P.gold-=NUKE_COST; P.nuk++; SFX.buy(); }
+    if(a==='war'&&this.truce[pairKey(me,o)]>this.day) return this.toast(`🕊️ Перемирие ещё ${this.truce[pairKey(me,o)]-this.day} дн.`);
+    if(a==='war') this.confirm('🔥 Объявить войну?',`<p>Цель: ${this.tag(o)}</p><p class="note">${this.ally[pairKey(me,o)]||this.pact[pairKey(me,o)]>this.day?'⚠️ Нарушение договора испортит отношения со всем миром!':'Союзники цели могут вступить в войну.'}</p>`,()=>{ if(this.declareWar(me,o)){SFX.siren();this.setSpeed(this.speed||1)} });
+    if(a==='launch') this.confirm('☢️ Ядерный удар?',`<p>Цель: ${this.tag(o)}</p><p class="note">Мир это осудит. Если у противника есть боеголовки, он ответит.</p>`,()=>{ this.nuke(me,o); this.flyTo(this.N[o].cap) });
+    if(a==='peace') this.offerPeace(o,arg);
+    if(['gift','pact','ally','unally','call'].includes(a)) this.diplomacy(a,o);
+    this.save();
+  },
+
+  choose(id){
+    this.player=id; this.sel=id; this.tab='eco';
+    ['hud','modes','news','mine'].forEach(x=>$(x).classList.remove('hidden'));
+    SFX.capture(); this.flyTo(id);
+    this.say(`👑 Вы возглавили: ${this.tag(id)}`,id,'peace');
+    this.modal({title:`${this.tag(id)}`,html:`<p>Цель: захватить <b>${Math.ceil(this.ids.length*GOAL)}</b> территорий.</p><p class="note">Первые месяцы мир спокоен: стройте заводы 🏭, копите армию ⚔️, изучайте технологии 🔬 и ищите союзников 🤝. Нажмите на любую страну, чтобы увидеть действия.</p>`,
+      buttons:[{t:'▶ Начать',c:'gold',f:()=>this.setSpeed(1)}]});
+    this.render(); this.save();
+  },
+
+  /* ---------- сохранение ---------- */
+  save(){
+    if(!this.player||this.over) return;
+    try{
+      localStorage.setItem(SAVE_KEY,JSON.stringify({v:2,player:this.player,day:this.day,diff:this.diff,won:this.won,N:this.N,rel:this.rel,pact:this.pact,ally:this.ally,truce:this.truce,wars:this.wars,news:this.news.slice(0,30),
+        T:this.ids.map(id=>[id,this.T[id].owner,this.T[id].unrest])}));
+    }catch(e){}
+  },
+  readSave(){ try{ const s=JSON.parse(localStorage.getItem(SAVE_KEY)); return s&&s.v===2&&this.N[s.player]?s:null }catch(e){ return null } },
+  wipe(){ try{localStorage.removeItem(SAVE_KEY)}catch(e){} },
+  resume(s){
+    for(const k of ['player','day','diff','won','rel','pact','ally','truce','wars','news']) this[k]=s[k];
+    Object.assign(this.N,s.N);
+    s.T.forEach(([id,o,u])=>{ if(this.T[id]){this.T[id].owner=o;this.T[id].unrest=u} });
+    this.sel=this.N[this.player].cap; this.tab='eco';
+    ['hud','modes','news','mine'].forEach(x=>$(x).classList.remove('hidden'));
+    this.renderNews(); this.render(); this.flyTo(this.sel);
+  },
+  restart(){ $('toast').classList.remove('show'); this.wipe(); this.newWorld(); ['hud','modes','news','mine','sheet'].forEach(x=>$(x).classList.add('hidden')); this.renderNews(); this.startScreen(); },
+
+  startScreen(){
+    const s=this.readSave();
+    const pick=d=>()=>{ this.diff=d; this.toast('👆 Выберите свою страну на карте'); };
+    const buttons=[];
+    if(s) buttons.push({t:`💾 Продолжить: ${this.T[s.player].ru}, день ${s.day}`,c:'gold',f:()=>this.resume(s)});
+    buttons.push({t:'🟢 Новая игра: лёгкий',f:pick('easy')},{t:'🟡 Новая игра: нормальный',f:pick('normal')},{t:'🔴 Новая игра: сложный',f:pick('hard')});
+    this.modal({title:'🌍 GLOBAL STRATEGY',html:'<p class="note">Экономика, дипломатия, войны и ядерный паритет в реальном времени.</p>',buttons});
+  },
+
+  /* ---------- интерфейс ---------- */
+  tag(id){ const t=this.T[id]; return flag(t.iso)+t.ru },
+  color(owner){ return `hsl(${this.T[owner].hue},${owner===this.player?75:38}%,${owner===this.player?45:31}%)` },
+  setSpeed(v){ this.speed=v; this.acc=0; document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('on',+b.dataset.speed===v)) },
+  toast(t){ const e=$('toast'); e.textContent=t; e.classList.add('show'); clearTimeout(this.tt); this.tt=setTimeout(()=>e.classList.remove('show'),2400) },
+  say(html,id,type=''){ this.news.unshift({html,id,type,day:this.day}); if(this.news.length>60) this.news.pop(); this.renderNews() },
+  renderNews(){ $('newsList').innerHTML=this.news.slice(0,innerWidth<768?2:5).map((n,i)=>`<button class="item ${n.type}" data-news="${i}">${n.html}</button>`).join('') },
+  openNews(i){ const n=this.news[i]; if(!n) return; this.select(this.T[n.id].owner===n.id?n.id:n.id); this.flyTo(n.id) },
+
+  confirm(title,html,yes){ this.modal({title,html,color:'var(--red)',buttons:[{t:'Да, приказываю',c:'war',f:yes},{t:'Отмена'}]}) },
+  modal(m){ this.modalQ.push(m); if(!this.modalOpen) this.nextModal() },
+  nextModal(){
+    const m=this.modalQ.shift();
+    if(!m){ this.modalOpen=false; $('modal').classList.add('hidden'); return; }
+    this.modalOpen=true; // пока окно открыто, время стоит
+    const c=$('card'); c.style.borderColor=m.color||'var(--cyan)';
+    c.innerHTML=`<h2 style="color:${m.color||'var(--text)'}">${m.title}</h2>${m.html||''}`;
+    m.buttons.forEach(b=>{ const e=document.createElement('button'); e.className='act '+(b.c||''); e.innerHTML=b.t;
+      e.onclick=()=>{ SFX.init(); SFX.click(); this.modalOpen=false; if(b.f) b.f(); if(!this.modalOpen) this.nextModal(); this.render() };
+      c.appendChild(e); });
+    $('modal').classList.remove('hidden');
+  },
+
+  select(id){
+    this.sel=id; const o=this.T[id].owner;
+    if(this.player){ const mine=o===this.player; if(mine&&!['eco','army','tech'].includes(this.tab)) this.tab='eco'; if(!mine) this.tab='dip'; }
+    $('sheet').classList.remove('min'); $('minBtn').textContent='▾';
+    this.lastHtml=''; this.render(); $('body').scrollTop=0;
+  },
+
+  render(){
+    this.renderHud();
+    $('mine').classList.toggle('hidden',!this.player||(!!this.sel&&innerWidth<768)); // на телефоне кнопка не прячется под панелью
+    const sheet=$('sheet');
+    if(!this.sel){ sheet.classList.add('hidden'); return; }
+    sheet.classList.remove('hidden');
+    const t=this.T[this.sel], o=t.owner, n=this.N[o], me=this.player, mine=me&&o===me;
+    const btn=(a,arg,title,sub,cost,off,cls='')=>`<button class="act ${cls}" data-a="${a}" data-arg="${arg}" ${off?'disabled':''}><span>${title}${sub?`<small>${sub}</small>`:''}</span><em>${cost||''}</em></button>`;
+    const stat=(v,l)=>`<div class="stat"><b>${v}</b><small>${l}</small></div>`;
+    const title=this.tag(t.id)+(o!==t.id?` <small style="color:var(--muted)">· под властью: ${this.T[o].ru}</small>`:'');
+    if($('sheetTitle').innerHTML!==title) $('sheetTitle').innerHTML=title;
+    let tabs='', h=`<div class="stats">${stat(fmt(n.gold),'🪙 Казна')}${stat('+'+fmt(this.income(o)),'📈 Доход')}${stat(fmt(this.power(o)),'⚔️ Мощь')}${stat(Math.floor(n.nuk),'☢️ ЯО')}</div>`;
+    if(!me){
+      h+=btn('play','',`👑 ИГРАТЬ ЗА ЭТУ СТРАНУ`,'','',false,'gold');
+    } else if(mine){
+      tabs=[['eco','🏭 Экономика'],['army','⚔️ Армия'],['tech','🔬 Технологии']].map(([k,l])=>`<button data-tab="${k}" class="${this.tab===k?'on':''}">${l}</button>`).join('');
+      const P=n;
+      if(this.tab==='army'){
+        h+=`<div class="seg">${[1,10,100,0].map(q=>`<button class="sm ${this.qty===q?'on':''}" data-a="qty" data-arg="${q}">${q?'×'+q:'МАКС'}</button>`).join('')}</div>`;
+        for(const k in UNITS){ const u=UNITS[k], q=this.qty||Math.floor(P.gold/u.c);
+          h+=btn('unit',k,`${u.i} ${u.n}: ${fmt(P[k])}`,`+${fmt(q*u.p)} мощи`,`${fmt(q*u.c)} 🪙`,q<1||P.gold<q*u.c); }
+        if(P.tech.nuke) h+=btn('warhead','',`☢️ Боеголовка: ${P.nuk}`,'Удар наносится из карточки врага',`${NUKE_COST} 🪙`,P.gold<NUKE_COST,'nuke');
+        h+=`<div class="note">Содержание армии: −${fmt(this.upkeep(me))} 🪙 в день. Армия делится между фронтами.</div>`;
+      } else if(this.tab==='tech'){
+        for(const k in TECHS){ const x=TECHS[k], done=P.tech[k], locked=x.req&&!P.tech[x.req];
+          h+=btn('tech',k,`${x.i} ${x.n}`,x.d+(locked?` · нужно: ${TECHS[x.req].n}`:''),done?'✅':`${x.c} 🔬`,done||locked||P.sci<x.c,done?'good':''); }
+      } else {
+        const fc=this.facCost(me), lc=this.labCost(me);
+        h+=btn('fac','',`🏭 Построить завод (${P.fac})`,'+5 дохода в день',`${fmt(fc)} 🪙`,P.gold<fc);
+        h+=btn('lab','',`🧪 Открыть лабораторию (${P.lab})`,'+1 науки в день',`${fmt(lc)} 🪙`,P.gold<lc);
+        h+=`<div class="note">Территорий: ${this.lands(me).length}. Наука: +${fmt(this.sciIncome(me))}/д. Пакты и альянсы дают +3% торгового дохода каждый. Захваченные земли сначала бунтуют и приносят меньше.</div>`;
+        this.wars.filter(w=>this.side(w,me)).forEach(w=>{ const e=this.side(w,me)>0?w.d:w.a;
+          h+=btn('goto',e,`🔥 Война: ${this.tag(e)}`,'Открыть противника','➜',false,'war'); });
+      }
+    } else {
+      const k=pairKey(me,o), r=Math.round(this.getRel(me,o)), w=this.warBetween(me,o), P=this.N[me], pact=this.pact[k]>this.day, al=this.ally[k];
+      const status=w?'🔥 Война':al?'🤝 Союзник':pact?'📜 Пакт о ненападении':this.truce[k]>this.day?'🕊️ Перемирие':'Нейтралитет';
+      h+=`<div class="note">${status} · отношения: <b style="color:${r<0?'var(--red)':'var(--green)'}">${r>0?'+':''}${r}</b> · союзники: ${this.allies(o).map(x=>flag(this.T[x].iso)).join('')||'нет'}</div>`;
+      if(w){
+        const s=this.side(w,me), adv=Math.round(50+w.p*s/2);
+        h+=`<div class="note">Линия фронта<div class="bar"><i style="width:${adv}%"></i></div>Ваши ${fmt(this.power(me))} ⚔️ против ${fmt(this.power(o))}</div>`;
+        if(w.a!==me&&w.d!==me) h+=btn('peace','white','🕊️ Выйти из войны');
+        else {
+          h+=btn('peace','white','🕊️ Белый мир','Без выплат');
+          h+=btn('peace','demand','💰 Потребовать репарации','Половина казны врага, нужен явный перевес');
+          h+=btn('peace','pay','🏳️ Откупиться','Отдать 40% казны');
+        }
+        if(P.tech.nuke) h+=btn('launch','',`☢️ Ядерный удар`,P.nuk<1?'Нет боеголовок':this.day<P.nukeDay?`Перезарядка: ${P.nukeDay-this.day} дн.`:`Боеголовок: ${P.nuk}`,'🚀',P.nuk<1||this.day<P.nukeDay,'nuke');
+      } else {
+        const can=this.reachable(me,o);
+        h+=btn('war','','🔥 Объявить войну',can?'Начать захват':'Далеко: изучите «Дальнюю проекцию»','⚔️',!can,'war');
+        h+=btn('gift','','🎁 Отправить помощь','Отношения +15','300 🪙',P.gold<300);
+        if(!al) h+=btn('pact','','📜 Пакт о ненападении','Нужны отношения от 0',pact?'✅':'',pact||r<0);
+        h+=al?btn('unally','','💔 Расторгнуть альянс'):btn('ally','','🤝 Заключить альянс',`Нужны отношения от 40 (не более 4)`,'',r<40||this.allies(me).length>=4,'good');
+        if(this.wars.some(x=>x.a===me||x.d===me)) h+=btn('call','','📣 Позвать на помощь','В вашу войну, отношения от 40','',r<40);
+      }
+    }
+    if($('tabs').innerHTML!==tabs) $('tabs').innerHTML=tabs;
+    if(h!==this.lastHtml){ this.lastHtml=h; const b=$('body'), y=b.scrollTop; b.innerHTML=h; b.scrollTop=y; }
+  },
+
+  renderHud(){
+    const me=this.player; if(!me) return;
+    const P=this.N[me], net=this.income(me)-this.upkeep(me), own=this.lands(me).length, need=Math.ceil(this.ids.length*GOAL);
+    const set=(id,h)=>{ const e=$(id); if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h} };
+    set('hudName',this.tag(me));
+    set('date',new Date(2027,0,1+this.day).toLocaleDateString('ru-RU'));
+    set('res',`<div><b>${fmt(P.gold)}</b><span style="color:${net<0?'var(--red)':'var(--green)'}">🪙 ${net<0?'':'+'}${fmt(net)}</span></div><div><b style="color:var(--red)">${fmt(this.power(me))}</b><span>⚔️ мощь</span></div><div><b style="color:var(--cyan)">${fmt(P.sci)}</b><span>🔬 +${fmt(this.sciIncome(me))}</span></div><div><b style="color:var(--purple)">${P.nuk}</b><span>☢️ ЯО</span></div><div><b>${own}/${need}</b><span>👑 цель</span></div>`);
+    $('goal').firstElementChild.style.width=Math.min(100,own/need*100)+'%';
+  },
+
+  bindUI(){
+    // пока палец на панели, не перерисовываем её, иначе нажатия теряются
+    const sheet=$('sheet');
+    sheet.addEventListener('pointerdown',()=>this.holding=true);
+    ['pointerup','pointercancel'].forEach(ev=>window.addEventListener(ev,()=>setTimeout(()=>this.holding=false,60)));
+    document.addEventListener('pointerdown',()=>SFX.init());
+    document.addEventListener('click',e=>{
+      const el=e.target.closest('[data-a],[data-tab],[data-speed],[data-mode],[data-news]'); if(!el||el.disabled) return;
+      const d=el.dataset;
+      if(d.speed!==undefined){ SFX.click(); this.setSpeed(+d.speed); }
+      else if(d.mode){ SFX.click(); this.mode=d.mode; document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===d.mode));
+        this.toast({pol:'🗺️ Политическая карта',dip:'🤝 Зелёные — союзники, синие — пакт, красные — война',mil:'⚔️ Чем ярче, тем сильнее армия'}[d.mode]); }
+      else if(d.news!==undefined) this.openNews(+d.news);
+      else if(d.tab){ SFX.click(); this.tab=d.tab; this.lastHtml=''; this.render(); }
+      else if(d.a==='goto'){ this.select(this.N[d.arg].cap); this.flyTo(this.N[d.arg].cap); }
+      else { this.act(d.a,d.arg); this.render(); }
+    });
+    document.querySelector('[data-mode=pol]').classList.add('on');
+    $('closeBtn').onclick=()=>{ this.sel=null; this.render() };
+    $('minBtn').onclick=()=>{ const m=$('sheet').classList.toggle('min'); $('minBtn').textContent=m?'▴':'▾' };
+    $('mine').onclick=()=>{ SFX.click(); const c=this.N[this.player].cap; this.select(c); this.flyTo(c) };
+    try{ SFX.muted=localStorage.getItem('gsrt_mute')==='1' }catch(e){}
+    $('snd').textContent=SFX.muted?'🔇':'🔊';
+    $('snd').onclick=()=>{ SFX.muted=!SFX.muted; $('snd').textContent=SFX.muted?'🔇':'🔊'; try{localStorage.setItem('gsrt_mute',SFX.muted?'1':'0')}catch(e){} SFX.click() };
+    $('menuBtn').onclick=()=>this.modal({title:'☰ Меню',html:`<p class="note">Игра сохраняется автоматически. Сложность: ${DIFF[this.diff].n}.<br>Пробел — пауза, 1/2/3 — скорость.</p>`,
+      buttons:[{t:'▶ Вернуться',c:'good'},{t:'🔄 Начать заново',c:'war',f:()=>this.confirm('Стереть прогресс?','',()=>this.restart())}]});
+    $('newsAll').onclick=()=>this.modal({title:'📜 Мировые новости',html:`<div style="max-height:55vh;overflow-y:auto;touch-action:pan-y">${this.news.map(n=>`<div class="item ${n.type}" style="white-space:normal">День ${n.day} · ${n.html}</div>`).join('')}</div>`,buttons:[{t:'Закрыть'}]});
+    window.addEventListener('keydown',e=>{
+      if(!this.player||this.modalOpen) return;
+      if(e.code==='Space'){ e.preventDefault(); this.setSpeed(this.speed?0:1) }
+      const s={'1':1,'2':3,'3':8}[e.key]; if(s) this.setSpeed(s);
+    });
+    document.addEventListener('visibilitychange',()=>{ if(document.hidden) this.save() });
+    window.addEventListener('pagehide',()=>this.save());
+  },
+
+  onMapClick(e){
+    const [mx,my]=d3.pointer(e,this.cv), [x,y]=this.tr.invert([mx,my]);
+    const c=this.ctx; c.save(); c.setTransform(1,0,0,1,0,0);
+    let hit=this.ids.find(id=>c.isPointInPath(this.T[id].p,x,y));
+    c.restore();
+    if(!hit){ // маленькие страны: ближайший центр в радиусе пальца
+      hit=this.ids.map(id=>[id,Math.hypot(this.T[id].x-x,this.T[id].y-y)*this.tr.k]).sort((a,b)=>a[1]-b[1])[0];
+      hit=hit&&hit[1]<16?hit[0]:null;
+    }
+    if(hit){ SFX.click(); this.select(hit) }
+  },
+
+  /* ---------- эффекты и отрисовка ---------- */
+  burst(x,y,color,count){ for(let i=0;i<count&&this.fx.length<600;i++){ const a=rnd(0,6.283), s=rnd(10,70)/this.tr.k; this.fx.push({type:'p',x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,color,t:0,dur:rnd(.5,1.3)}) } },
+  sparkAt(id){ const t=this.T[id]; this.burst(t.x,t.y,'#fde68a',14) },
+
+  loop(ts){
+    const dt=Math.min(.1,(ts-(this.last||ts))/1000); this.last=ts;
+    if(this.player&&this.speed&&!this.modalOpen&&!this.over&&!document.hidden){
+      this.acc+=dt*this.speed;
+      let ran=false;
+      while(this.acc>=1&&!this.modalOpen&&this.speed){ this.tick(); this.acc-=1; ran=true; }
+      if(ran&&!this.holding) this.render();
+    }
+    this.draw(ts/1000,dt);
+    requestAnimationFrame(t=>this.loop(t));
+  },
+
+  fill(id){
+    const t=this.T[id], o=t.owner, me=this.player;
+    if(this.mode==='mil'){ const v=Math.min(1,Math.log10(1+this.power(o))/4); return `hsl(${40-v*40},${30+v*60}%,${12+v*38}%)`; }
+    if(this.mode==='dip'){
+      const ref=me||o;
+      if(!me) return '#334155';
+      if(o===ref) return '#0ea5e9';
+      const k=pairKey(ref,o);
+      if(this.warBetween(ref,o)) return '#b91c1c';
+      if(this.ally[k]) return '#059669';
+      if(this.pact[k]>this.day) return '#2563eb';
+      const r=this.getRel(ref,o);
+      return r>15?'#3f6b52':r<-15?'#9a5b24':'#334155';
+    }
+    return this.color(o);
+  },
+
+  draw(time,dt){
+    const c=this.ctx, k=this.tr.k, d=this.dpr;
+    c.setTransform(1,0,0,1,0,0); c.fillStyle='#0b1120'; c.fillRect(0,0,this.cv.width,this.cv.height);
+    let sx=0,sy=0; if(this.shake>.3){ sx=rnd(-1,1)*this.shake; sy=rnd(-1,1)*this.shake; this.shake*=Math.pow(.02,dt); }
+    c.setTransform(d*k,0,0,d*k,d*(this.tr.x+sx),d*(this.tr.y+sy));
+    c.lineJoin='round';
+    this.ids.forEach(id=>{ const t=this.T[id]; c.fillStyle=this.fill(id); c.fill(t.p);
+      if(t.unrest>.05&&t.owner!==id){ c.fillStyle=`rgba(0,0,0,${t.unrest*.3})`; c.fill(t.p) }
+      c.strokeStyle='#0b1120aa'; c.lineWidth=.8/k; c.stroke(t.p); });
+
+    if(this.player){ c.strokeStyle='#38bdf8'; c.lineWidth=1.6/k; this.lands(this.player).forEach(id=>c.stroke(this.T[id].p)); }
+
+    // фронты и стрелки
+    this.wars.forEach(w=>{
+      if(!w.tA||!w.tD) this.pickTargets(w);
+      const fwd=w.p>=0, att=fwd?w.a:w.d, t=this.T[fwd?w.tA:w.tD]; if(!t) return;
+      const src=this.T[this.lands(att).find(id=>t.adj.includes(id))||this.N[att].cap];
+      // захваченная часть страны растёт от границы
+      let e=t.pts[0],best=1e9; t.pts.forEach(p=>{const q=Math.hypot(p[0]-src.x,p[1]-src.y); if(q<best){best=q;e=p}});
+      const far=Math.max(...t.pts.map(p=>Math.hypot(p[0]-e[0],p[1]-e[1])),3);
+      const rad=far*Math.abs(w.p)/100+1.5/k;
+      c.save(); c.clip(t.p);
+      c.beginPath(); c.arc(e[0],e[1],rad,0,6.283); c.fillStyle=this.color(att); c.globalAlpha=.85; c.fill(); c.globalAlpha=1;
+      c.setLineDash([7/k,4/k]); c.lineDashOffset=-time*18/k; c.lineWidth=5/k; c.strokeStyle='#fecaca'; c.stroke();
+      c.restore();
+      c.setLineDash([]); c.strokeStyle=`rgba(239,68,68,${.55+.45*Math.sin(time*5)})`; c.lineWidth=1.8/k; c.stroke(t.p);
+      // дуга удара с бегущими шевронами
+      const cx=(src.x+t.x)/2, cy=(src.y+t.y)/2-Math.hypot(t.x-src.x,t.y-src.y)*.3;
+      c.beginPath(); c.moveTo(src.x,src.y); c.quadraticCurveTo(cx,cy,t.x,t.y);
+      c.strokeStyle='#ef444466'; c.lineWidth=4/k; c.stroke();
+      for(let i=0;i<4;i++){
+        const u=(time*.5+i/4)%1, q=1-u;
+        const x=q*q*src.x+2*q*u*cx+u*u*t.x, y=q*q*src.y+2*q*u*cy+u*u*t.y;
+        const a=Math.atan2(2*q*(cy-src.y)+2*u*(t.y-cy),2*q*(cx-src.x)+2*u*(t.x-cx)), s=6/k;
+        c.beginPath(); c.moveTo(x-Math.cos(a-.6)*s,y-Math.sin(a-.6)*s); c.lineTo(x,y); c.lineTo(x-Math.cos(a+.6)*s,y-Math.sin(a+.6)*s);
+        c.strokeStyle='#fca5a5'; c.lineWidth=2.2/k; c.stroke();
+      }
+      c.font=`${14/k}px sans-serif`; c.textAlign='center'; c.textBaseline='middle';
+      c.fillText('⚔️',cx,(cy+(src.y+t.y)/2)/2);
+      if(this.speed&&!this.modalOpen&&Math.random()<dt*3) this.burst(t.x+rnd(-8,8)/k,t.y+rnd(-8,8)/k,'#fb923c',4);
+    });
+
+    if(this.sel){ const t=this.T[this.sel]; c.setLineDash([]); c.strokeStyle='#fbbf24'; c.lineWidth=2.4/k; c.shadowColor='#fbbf24'; c.shadowBlur=12; c.stroke(t.p); c.shadowBlur=0; }
+
+    // флаги и названия
+    const placed=[];
+    this.ids.map(id=>this.T[id]).sort((a,b)=>b.size-a.size).forEach(t=>{
+      const cap=this.N[t.owner].cap===t.id&&this.N[t.owner].alive;
+      const wpx=(t.b[1][0]-t.b[0][0])*k; if(!cap||(wpx<46&&t.owner!==this.player)) return;
+      const x=t.x*k, y=t.y*k; if(placed.some(p=>Math.abs(p[0]-x)<48&&Math.abs(p[1]-y)<30)) return; placed.push([x,y]);
+      const iso=this.T[t.owner].iso;
+      if(!this.flags[iso]&&iso!=='xx'){ this.flags[iso]=new Image(); this.flags[iso].src=`https://flagcdn.com/w40/${iso}.png`; }
+      const img=this.flags[iso];
+      if(img&&img.complete&&img.naturalWidth) c.drawImage(img,t.x-10/k,t.y-13/k,20/k,13/k);
+      if(wpx>70){ c.font=`700 ${11/k}px sans-serif`; c.textAlign='center'; c.textBaseline='top'; c.lineWidth=3/k; c.strokeStyle='#0b1120cc';
+        const name=this.T[t.owner].ru; c.strokeText(name,t.x,t.y+3/k); c.fillStyle='#f1f5f9'; c.fillText(name,t.x,t.y+3/k); }
+    });
+
+    // эффекты
+    const done=[];
+    this.fx=this.fx.filter(f=>{
+      f.t+=dt; const u=Math.min(1,f.t/f.dur);
+      if(f.type==='p'){ f.x+=f.vx*dt; f.y+=f.vy*dt; f.vx*=.95; f.vy*=.95; c.globalAlpha=1-u; c.fillStyle=f.color; c.fillRect(f.x-1.5/k,f.y-1.5/k,3/k,3/k); c.globalAlpha=1; }
+      if(f.type==='ring'){ c.beginPath(); c.arc(f.x,f.y,u*45/k,0,6.283); c.strokeStyle=`rgba(255,255,255,${1-u})`; c.lineWidth=3/k; c.setLineDash([]); c.stroke(); }
+      if(f.type==='missile'){
+        const cx=(f.x1+f.x2)/2, cy=Math.min(f.y1,f.y2)-Math.hypot(f.x2-f.x1,f.y2-f.y1)*.45-20/k;
+        const at=v=>{const q=1-v; return [q*q*f.x1+2*q*v*cx+v*v*f.x2, q*q*f.y1+2*q*v*cy+v*v*f.y2]};
+        c.setLineDash([]); c.beginPath(); for(let i=0;i<=20;i++){const p=at(Math.max(0,u-.35)+i/20*(u-Math.max(0,u-.35))); i?c.lineTo(...p):c.moveTo(...p)}
+        c.strokeStyle='#fbbf24'; c.lineWidth=2.5/k; c.stroke();
+        const p=at(u); c.beginPath(); c.arc(p[0],p[1],4/k,0,6.283); c.fillStyle='#fff'; c.shadowColor='#f97316'; c.shadowBlur=18; c.fill(); c.shadowBlur=0;
+      }
+      if(f.type==='blast'){
+        const R=110/Math.sqrt(k)*(1-Math.pow(1-u,3));
+        const g=c.createRadialGradient(f.x,f.y,0,f.x,f.y,Math.max(.1,R*.7));
+        g.addColorStop(0,`rgba(255,255,255,${1-u})`); g.addColorStop(.4,`rgba(251,146,60,${(1-u)*.9})`); g.addColorStop(1,'rgba(168,85,247,0)');
+        c.fillStyle=g; c.beginPath(); c.arc(f.x,f.y,R*.7,0,6.283); c.fill(); c.setLineDash([]);
+        [1,.7,.45].forEach((m,i)=>{ c.beginPath(); c.arc(f.x,f.y,R*m,0,6.283); c.strokeStyle=`rgba(${i?'251,191,36':'255,255,255'},${1-u})`; c.lineWidth=(4-i)/k; c.stroke() });
+        if(u<.7){ c.font=`${34/k}px sans-serif`; c.textAlign='center'; c.textBaseline='bottom'; c.globalAlpha=1-u; c.fillText('☢️',f.x,f.y-u*30/k); c.globalAlpha=1; }
+      }
+      if(u>=1){ if(f.done) done.push(f.done); return false; }
+      return true;
+    });
+    done.forEach(fn=>fn());
+  }
+};
+
+window.addEventListener('load',()=>{
+  if(!window.d3||!window.topojson){ $('loadText').textContent='Не загрузились библиотеки. Проверьте интернет и обновите страницу.'; return; }
+  game.init();
+});
+</script>
+</body>
+</html>
