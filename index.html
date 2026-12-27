@@ -2,12 +2,12 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0b1120">
-<title>Global Strategy: Real-Time</title>
+<title>IRON GLOBE</title>
 <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
-<script src="https://telegram.org"></script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#0b1120;--panel:rgba(15,23,42,.94);--line:#334155;--cyan:#0ea5e9;--gold:#f59e0b;--red:#ef4444;--green:#10b981;--purple:#a855f7;--text:#f1f5f9;--muted:#94a3b8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -25,26 +25,20 @@ button:disabled{opacity:.4;cursor:not-allowed}
 #date{font:700 11px "Courier New",monospace;background:#ffffff0d;border:1px solid var(--line);border-radius:6px;padding:5px 6px}
 .sm{background:#ffffff0d;border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;font-weight:700;min-width:30px}
 .sm.on{background:var(--cyan);color:#000;border-color:var(--cyan)}
-#res{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;margin-top:7px}
-#res b{display:block;font-size:14px}
-#res span{display:block;font-size:10px;color:var(--muted);white-space:nowrap}
-#goal{height:4px;background:#1e293b;border-radius:4px;margin-top:6px;overflow:hidden}
-#goal i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .5s}
+#res{display:flex;justify-content:space-around;gap:6px;margin-top:6px;font-size:13px;white-space:nowrap}
+#res span{font-size:11px;color:var(--muted)}
 #modes{position:fixed;right:8px;top:128px;z-index:15;display:flex;flex-direction:column;gap:6px}
 #modes button{width:40px;height:40px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:18px;padding:0}
 #modes button.on{border-color:var(--cyan);box-shadow:0 0 12px #0ea5e988}
-#sheet{left:6px;right:6px;bottom:78px;max-width:460px;margin:0 auto;max-height:46vh;display:flex;flex-direction:column;z-index:25;animation:up .25s ease}
+#sheet{left:6px;right:6px;bottom:max(8px,env(safe-area-inset-bottom));max-width:460px;margin:0 auto;max-height:46vh;display:flex;flex-direction:column;z-index:25;animation:up .25s ease}
 @keyframes up{from{transform:translateY(30px);opacity:0}}
 #sheetHead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
 #sheetTitle{flex:1;font-weight:800;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#tabs{display:flex;gap:4px;padding:6px 8px 0}
-#tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:7px 2px;font-size:12px;font-weight:700;color:var(--muted)}
-#tabs button.on{color:var(--text);border-color:var(--cyan)}
 #body{overflow-y:auto;padding:10px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
-#sheet.min #body,#sheet.min #tabs{display:none}
+#sheet.min #body{display:none}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
 .stat{background:#ffffff08;border:1px solid var(--line);border-radius:8px;padding:7px 2px;text-align:center}
-.stat b{display:block;color:var(--gold);font-size:14px}
+.stat b{display:block;color:#7dd3fc;font-size:14px}
 .stat small{font-size:10px;color:var(--muted)}
 .act{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:#ffffff0d;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:6px;font-size:13px;font-weight:700;transition:transform .1s}
 .act:active:not(:disabled){transform:scale(.97);background:#ffffff1f}
@@ -53,17 +47,23 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .act.war{border-color:var(--red);background:#ef444426;color:#fca5a5}
 .act.good{border-color:var(--green);background:#10b98122}
 .act.nuke{border-color:var(--purple);background:#a855f722;color:#d8b4fe}
-.act.gold{background:linear-gradient(135deg,var(--gold),#d97706);color:#000;border:0;justify-content:center;font-size:15px}
+.act.gold{background:linear-gradient(135deg,var(--cyan),#2563eb);color:#fff;border:0;justify-content:center;font-size:15px}
 .seg{display:flex;gap:4px;margin-bottom:8px}.seg button{flex:1}
 .note{font-size:12px;color:var(--muted);margin:2px 2px 8px;line-height:1.4}
 .bar{height:8px;border-radius:6px;background:var(--red);overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--green)}
-#mine{position:fixed;right:8px;bottom:86px;z-index:16;border-radius:999px;background:var(--cyan);color:#000;border:0;font-weight:800;padding:12px 16px;box-shadow:0 4px 18px #0ea5e977}
-#news{left:6px;right:6px;bottom:max(6px,env(safe-area-inset-bottom));z-index:18;padding:5px 8px;height:66px;overflow:hidden;font-size:12px}
-.item{display:block;width:100%;text-align:left;background:#ffffff08;border:0;border-left:3px solid var(--cyan);border-radius:5px;padding:4px 8px;margin-bottom:3px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:up .3s}
-.item.war{border-left-color:var(--red)}.item.peace{border-left-color:var(--green)}.item.nuke{border-left-color:var(--purple)}
-#newsAll{position:absolute;right:6px;bottom:6px;padding:2px 8px}
-#toast{position:fixed;left:50%;top:132px;transform:translateX(-50%);z-index:40;pointer-events:none;width:max-content;max-width:80vw;text-align:center;background:#1e293bee;border:1px solid var(--cyan);border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;opacity:0;transition:opacity .3s}
-#toast.show{opacity:1}
+#toast{position:fixed;left:50%;top:132px;transform:translateX(-50%);z-index:40;pointer-events:none;width:max-content;max-width:80vw;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:13px}
+#toast div{background:#1e293bee;border:1px solid var(--cyan);border-radius:10px;padding:8px 14px;text-align:center;animation:up .25s ease}
+#modes button{position:relative}
+.ach{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;background:#ffffff05;font-size:13px}
+.ach i{font-style:normal;font-size:24px;filter:grayscale(1);opacity:.45}
+.ach b{color:var(--muted)}.ach small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.ach.got{border-color:var(--gold);background:linear-gradient(135deg,#f59e0b26,#0ea5e91f)}
+.ach.got i{filter:none;opacity:1}.ach.got b{color:var(--text)}
+#questBtn.ready::after{content:'';position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.quest{background:#ffffff08;border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:6px;font-size:13px}
+.quest small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.quest .bar{background:#ffffff1a}.quest .bar i{background:var(--cyan)}
+.quest .act{margin:6px 0 0;justify-content:center}
 #modal,#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px}
 #modal{z-index:50;background:#000b;backdrop-filter:blur(4px)}
 #card{background:#1e293b;border:1px solid var(--cyan);border-radius:16px;padding:20px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto;text-align:center;touch-action:pan-y;animation:pop .3s cubic-bezier(.17,.89,.32,1.27)}
@@ -71,14 +71,121 @@ button:disabled{opacity:.4;cursor:not-allowed}
 #card h2{margin:0 0 10px;font-size:21px}#card p{margin:8px 0 14px;line-height:1.45;font-size:14px}
 #card .act{justify-content:center;text-align:center}
 #loading{z-index:60;background:var(--bg);flex-direction:column;text-align:center}
+.addr{display:block;user-select:text;-webkit-user-select:text;word-break:break-all;background:#0b1120;border-radius:8px;padding:10px;margin-bottom:8px;font-size:13px}
+button:focus-visible{outline:2px solid var(--gold)}
 .spin{width:42px;height:42px;border:3px solid #0ea5e94d;border-top-color:var(--cyan);border-radius:50%;animation:sp 1s linear infinite;margin-bottom:14px}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(max-width:767px){ #hud .row{flex-wrap:wrap;justify-content:flex-end} #hudName{flex-basis:100%} #date{margin-right:auto} #modes{top:152px} #toast{top:156px} }
 @media(min-width:768px){
  #sheet{left:12px;right:auto;margin:0;width:370px;bottom:12px;max-height:calc(100vh - 140px)}
- #news{left:auto;right:12px;width:420px;height:150px;bottom:12px}
- #mine{bottom:172px;right:12px}
  #hud{max-width:680px}
+}
+#tip{position:fixed;z-index:30;left:8px;right:56px;top:156px;max-width:380px;padding:10px 12px;font-size:13px;line-height:1.45;border-color:var(--cyan)}
+#tip p{margin:6px 0 10px}
+#tip .row{justify-content:flex-end;flex-wrap:wrap}
+#tip .row span{flex-basis:100%;color:var(--muted);font-size:11px}
+#tip .sm{flex:none;min-height:36px;padding:6px 14px}
+@media(min-width:768px){#tip{left:auto;right:64px;top:132px;width:360px}}
+@media(max-width:767px){
+ #hud{padding:5px 6px;left:5px;right:5px}
+ #hud .row{flex-wrap:nowrap;gap:3px}
+ #hudName{flex:1 1 0;font-size:13px}
+ #date{margin:0;font-size:10px;padding:4px 3px}
+ #hud .sm{padding:4px 0;min-width:30px;height:30px;font-size:11px}
+ #donBtn{display:none}
+ #res{margin-top:4px;font-size:12px}
+ #res span{font-size:10px}
+ #modes{top:82px;right:5px;gap:5px}
+ #modes button{width:34px;height:34px;font-size:15px;border-radius:9px}
+ #toast{top:82px;font-size:12px}
+  #toast div{padding:6px 10px}
+ #tip{top:82px;right:46px;font-size:12px;padding:8px 10px}
+ #tip p{margin:4px 0 6px}
+ #tip .sm{min-height:32px;padding:4px 12px}
+ #sheet{left:4px;right:4px;bottom:max(4px,env(safe-area-inset-bottom));max-height:44vh}
+ #sheetHead{padding:5px 8px;gap:5px}
+ #sheetTitle{font-size:14px}
+ #sheetHead .sm{min-width:32px;height:30px}
+ #body{padding:6px}
+ .stats{gap:4px;margin-bottom:5px}
+ .stat{padding:3px 1px}
+ .stat b{font-size:12px}
+ .stat small{font-size:9px}
+ #body .act{padding:6px 9px;margin-bottom:4px;font-size:12px;min-height:36px;border-radius:8px}
+ #body .act small{font-size:10px;margin-top:0}
+ #body .act em{font-size:11px}
+ .seg{margin-bottom:5px}
+ .note{font-size:11px;margin:2px 2px 5px;line-height:1.35}
+ .bar{height:6px;margin:4px 0}
+ #card{padding:14px}
+ #card h2{font-size:17px;margin-bottom:6px}
+ #card p{font-size:13px;margin:6px 0 8px}
+ #card .act{padding:8px 10px;margin-bottom:5px;font-size:13px}
+}
+@media(max-width:359px){ #date{display:none} }
+
+:root{
+ --panel:rgba(14,24,42,.97);
+ --line:#304664;
+ --muted:#a7b9ce;
+ --cyan:#38bdf8;
+ --safe-top:max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px),var(--tg-content-safe-area-inset-top,0px));
+ --safe-bottom:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px));
+ --safe-left:max(env(safe-area-inset-left,0px),var(--tg-safe-area-inset-left,0px),var(--tg-content-safe-area-inset-left,0px));
+ --safe-right:max(env(safe-area-inset-right,0px),var(--tg-safe-area-inset-right,0px),var(--tg-content-safe-area-inset-right,0px));
+ --rail-top:calc(var(--safe-top) + 98px);
+}
+#hud{top:calc(var(--safe-top) + 8px);left:calc(var(--safe-left) + 8px);right:calc(var(--safe-right) + 8px)}
+#sheet{bottom:calc(var(--safe-bottom) + 8px);left:calc(var(--safe-left) + 8px)}
+#modes{top:var(--rail-top);right:calc(var(--safe-right) + 8px)}
+#modes button{width:44px;height:44px}
+#toast,#tip{top:var(--rail-top)}
+#toast{max-width:min(78vw,470px);overflow-wrap:anywhere}
+#tip{right:calc(var(--safe-right) + 60px);left:calc(var(--safe-left) + 8px)}
+#modal{padding:calc(var(--safe-top) + 12px) calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 12px) calc(var(--safe-left) + 12px)}
+#card{
+ max-height:100%;overflow-wrap:anywhere;
+ background:linear-gradient(155deg,#1b304b,#111d30 64%);
+ box-shadow:0 24px 65px #020713b3;
+}
+#card:focus{outline:none}
+#body,#card{overscroll-behavior:contain}
+#res{border-top:1px solid #8ab3de26;padding-top:5px;font-variant-numeric:tabular-nums}
+#res>div{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#date{font-variant-numeric:tabular-nums}
+.sm.on{box-shadow:inset 0 0 0 1px #bae6fd66}
+#sheetHead{background:#1b2b4499;border-radius:13px 13px 0 0}
+.stat{background:#16253b}
+.act{background:#1b2a42}
+.act.gold{background:linear-gradient(135deg,#087aa8,#2255c8)}
+#card .act,#body .act{min-height:44px}
+@media (hover:hover){
+ .act:not(:disabled):hover,.sm:not(:disabled):hover,#modes button:not(:disabled):hover{border-color:var(--cyan)}
+}
+@media(min-width:768px){
+ #tip{left:auto}
+ #sheet{max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 100px)}
+}
+@media(max-width:767px){
+ :root{--rail-top:calc(var(--safe-top) + 111px)}
+ #hud .row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));row-gap:5px}
+ #hudName{grid-column:span 4}
+ #date{grid-column:span 2;justify-self:end}
+ #hud .sm{height:34px;min-width:0}
+ #toast{left:calc(50% - 24px);max-width:calc(100vw - var(--safe-left) - var(--safe-right) - 68px)}
+ #sheet{right:calc(var(--safe-right) + 8px);max-height:44dvh}
+ #sheetHead .sm{height:36px;min-width:36px}
+ .seg .sm{min-height:37px}
+ #card h2{font-size:19px}
+}
+@media(max-height:550px){
+ #modes{display:grid;grid-template-columns:repeat(2,40px);gap:4px}
+ #modes button{width:40px;height:40px}
+ #tip{right:calc(var(--safe-right) + 96px);max-height:calc(100dvh - var(--rail-top) - var(--safe-bottom) - 12px);overflow:auto}
+}
+@media(prefers-reduced-motion:reduce){
+ #sheet,#card,#toast div{animation:none}
+ .act{transition:none}
 }
 </style>
 </head>
@@ -90,20 +197,22 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <div id="hudName"></div>
     <div id="date"></div>
     <button class="sm" data-speed="0">⏸</button>
-    <button class="sm" data-speed="1">1x</button>
-    <button class="sm" data-speed="3">3x</button>
-    <button class="sm" data-speed="8">8x</button>
-    <button class="sm" id="snd">🔊</button>
+    <button class="sm" data-speed="1">×1</button>
+    <button class="sm" data-speed="3">×3</button>
+    <button class="sm" data-speed="8">×8</button>
+    <button class="sm" id="achBtn">🏆</button>
+    <button class="sm" id="donBtn">💰</button>
     <button class="sm" id="menuBtn">☰</button>
   </div>
   <div id="res"></div>
-  <div id="goal"><i></i></div>
 </div>
 
 <div id="modes" class="hidden">
-  <button data-mode="pol" title="Политическая карта">🗺️</button>
-  <button data-mode="dip" title="Дипломатическая карта">🤝</button>
-  <button data-mode="mil" title="Карта военной мощи">⚔️</button>
+  <button id="globeBtn">🌐</button>
+  <button data-sec="eco">🏭</button>
+  <button data-sec="army">⚔️</button>
+  <button data-sec="tech">🔬</button>
+  <button data-sec="quests" id="questBtn">📜</button>
 </div>
 
 <div id="sheet" class="box hidden">
@@ -112,29 +221,310 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <button class="sm" id="minBtn">▾</button>
     <button class="sm" id="closeBtn">✕</button>
   </div>
-  <div id="tabs"></div>
   <div id="body"></div>
 </div>
 
-<button id="mine" class="hidden">🏛️ Моя держава</button>
-<div id="news" class="box hidden"><div id="newsList"></div><button class="sm" id="newsAll">📜</button></div>
-<div id="toast"></div>
-<div id="modal" class="hidden"><div id="card"></div></div>
-<div id="loading"><div class="spin"></div><div id="loadText">Инициализация глобальной карты...</div></div>
+<div id="toast" role="status"></div>
+<div id="tip" class="box hidden" role="status"></div>
+<div id="modal" class="hidden"><div id="card" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" tabindex="-1"></div></div>
+<div id="loading"><div class="spin"></div><div id="loadText">IRON GLOBE</div></div>
 
 <script>
-if (window.Telegram && window.Telegram.WebApp) {
-  window.Telegram.WebApp.ready();
-  window.Telegram.WebApp.expand();
-  if (window.Telegram.WebApp.disableVerticalSwipes) {
-    window.Telegram.WebApp.disableVerticalSwipes();
-  }
-}
 'use strict';
+const telegram = window.Telegram?.WebApp;
+telegram?.ready?.();
+telegram?.expand?.();
+telegram?.disableVerticalSwipes?.();
 /* ================= ДАННЫЕ ================= */
 const META = {};
 `Russia|Россия|ru;China|Китай|cn;United States of America|США|us;Canada|Канада|ca;Brazil|Бразилия|br;Australia|Австралия|au;India|Индия|in;Argentina|Аргентина|ar;Kazakhstan|Казахстан|kz;Algeria|Алжир|dz;Dem. Rep. Congo|ДР Конго|cd;Saudi Arabia|Саудовская Аравия|sa;Mexico|Мексика|mx;Indonesia|Индонезия|id;Sudan|Судан|sd;S. Sudan|Южный Судан|ss;Libya|Ливия|ly;Iran|Иран|ir;Mongolia|Монголия|mn;Peru|Перу|pe;Chad|Чад|td;Niger|Нигер|ne;Angola|Ангола|ao;Mali|Мали|ml;South Africa|ЮАР|za;Colombia|Колумбия|co;Ethiopia|Эфиопия|et;Bolivia|Боливия|bo;Mauritania|Мавритания|mr;Egypt|Египет|eg;Tanzania|Танзания|tz;Nigeria|Нигерия|ng;Venezuela|Венесуэла|ve;Pakistan|Пакистан|pk;Namibia|Намибия|na;Mozambique|Мозамбик|mz;Turkey|Турция|tr;Chile|Чили|cl;Zambia|Замбия|zm;Myanmar|Мьянма|mm;Afghanistan|Афганистан|af;Somalia|Сомали|so;Somaliland|Сомалиленд|xx;Central African Rep.|ЦАР|cf;Ukraine|Украина|ua;Madagascar|Мадагаскар|mg;Botswana|Ботсвана|bw;Kenya|Кения|ke;France|Франция|fr;Yemen|Йемен|ye;Thailand|Таиланд|th;Spain|Испания|es;Turkmenistan|Туркменистан|tm;Cameroon|Камерун|cm;Papua New Guinea|Папуа — Новая Гвинея|pg;Sweden|Швеция|se;Uzbekistan|Узбекистан|uz;Morocco|Марокко|ma;W. Sahara|Западная Сахара|eh;Iraq|Ирак|iq;Paraguay|Парагвай|py;Zimbabwe|Зимбабве|zw;Japan|Япония|jp;Germany|Германия|de;Congo|Респ. Конго|cg;Finland|Финляндия|fi;Malaysia|Малайзия|my;Vietnam|Вьетнам|vn;Norway|Норвегия|no;Côte d'Ivoire|Кот-д'Ивуар|ci;Poland|Польша|pl;Oman|Оман|om;Italy|Италия|it;Philippines|Филиппины|ph;Ecuador|Эквадор|ec;Burkina Faso|Буркина-Фасо|bf;New Zealand|Новая Зеландия|nz;Gabon|Габон|ga;Guinea|Гвинея|gn;United Kingdom|Великобритания|gb;Uganda|Уганда|ug;Ghana|Гана|gh;Romania|Румыния|ro;Laos|Лаос|la;Guyana|Гайана|gy;Suriname|Суринам|sr;Belarus|Беларусь|by;Kyrgyzstan|Кыргызстан|kg;Senegal|Сенегал|sn;Syria|Сирия|sy;Cambodia|Камбоджа|kh;Uruguay|Уругвай|uy;Tunisia|Тунис|tn;Bangladesh|Бангладеш|bd;Nepal|Непал|np;Tajikistan|Таджикистан|tj;Greece|Греция|gr;Nicaragua|Никарагуа|ni;Eritrea|Эритрея|er;North Korea|КНДР|kp;Malawi|Малави|mw;Benin|Бенин|bj;Honduras|Гондурас|hn;Liberia|Либерия|lr;Bulgaria|Болгария|bg;Cuba|Куба|cu;Guatemala|Гватемала|gt;Iceland|Исландия|is;South Korea|Южная Корея|kr;Hungary|Венгрия|hu;Portugal|Португалия|pt;Jordan|Иордания|jo;Serbia|Сербия|rs;Azerbaijan|Азербайджан|az;Austria|Австрия|at;United Arab Emirates|ОАЭ|ae;Czechia|Чехия|cz;Panama|Панама|pa;Sierra Leone|Сьерра-Леоне|sl;Ireland|Ирландия|ie;Georgia|Грузия|ge;Sri Lanka|Шри-Ланка|lk;Lithuania|Литва|lt;Latvia|Латвия|lv;Togo|Того|tg;Croatia|Хорватия|hr;Bosnia and Herz.|Босния и Герцеговина|ba;Costa Rica|Коста-Рика|cr;Slovakia|Словакия|sk;Dominican Rep.|Доминиканская Респ.|do;Estonia|Эстония|ee;Denmark|Дания|dk;Netherlands|Нидерланды|nl;Switzerland|Швейцария|ch;Bhutan|Бутан|bt;Guinea-Bissau|Гвинея-Бисау|gw;Moldova|Молдова|md;Belgium|Бельгия|be;Lesotho|Лесото|ls;Armenia|Армения|am;Solomon Is.|Соломоновы О-ва|sb;Albania|Албания|al;Eq. Guinea|Экваториальная Гвинея|gq;Burundi|Бурунди|bi;Haiti|Гаити|ht;Rwanda|Руанда|rw;Macedonia|Северная Македония|mk;Djibouti|Джибути|dj;Belize|Белиз|bz;Israel|Израиль|il;Palestine|Палестина|ps;El Salvador|Сальвадор|sv;Slovenia|Словения|si;Fiji|Фиджи|fj;Kuwait|Кувейт|kw;eSwatini|Эсватини|sz;Timor-Leste|Восточный Тимор|tl;Bahamas|Багамы|bs;Montenegro|Черногория|me;Vanuatu|Вануату|vu;Qatar|Катар|qa;Gambia|Гамбия|gm;Jamaica|Ямайка|jm;Lebanon|Ливан|lb;Cyprus|Кипр|cy;N. Cyprus|Северный Кипр|xx;Brunei|Бруней|bn;Trinidad and Tobago|Тринидад и Тобаго|tt;Luxembourg|Люксембург|lu;Greenland|Гренландия|gl;Kosovo|Косово|xk;Taiwan|Тайвань|tw;Puerto Rico|Пуэрто-Рико|pr;New Caledonia|Новая Каледония|nc;Falkland Is.|Фолклендские о-ва|fk;Fr. S. Antarctic Lands|Фр. Южные территории|tf`
 .split(';').forEach(s=>{const [en,ru,iso]=s.split('|');META[en]={ru,iso}});
+
+/* ================= I18N: key~ru~en ================= */
+const I18N={ru:{},en:{}};
+`load~Инициализация глобальной карты...~Loading the world map...
+nomap~Не удалось загрузить карту.<br>Проверьте интернет и обновите страницу.~Could not load the map.<br>Check your connection and reload.
+nolib~Не загрузились библиотеки. Проверьте интернет и обновите страницу.~Libraries failed to load. Check your connection and reload.
+pause_ui~Пауза~Pause
+speed_ui~Скорость: ×{0}~Speed: ×{0}
+map_flat~Плоская карта~Flat map
+map_globe~Объёмный глобус~Globe
+panel_hide~Свернуть панель~Collapse panel
+panel_show~Развернуть панель~Expand panel
+gold_net~Баланс за день: {0}~Daily balance: {0}
+u_inf~Пехота~Infantry
+u_arm~Бронетехника~Armor
+u_air~Авиация~Air force
+ind~Индустриализация~Industrialization
+ind_d~+25% дохода~+25% income
+log~Логистика~Logistics
+log_d~Содержание армии −40%~Army upkeep −40%
+tank~Танковая доктрина~Tank doctrine
+tank_d~Бронетехника +30%~Armor +30%
+sky~Господство в небе~Air supremacy
+sky_d~Авиация +30%~Air force +30%
+fort~Укрепрайоны~Fortifications
+fort_d~Оборона +30%~Defense +30%
+blitz~Блицкриг~Blitzkrieg
+blitz_d~Фронт движется на 40% быстрее~Front moves 40% faster
+reach~Дальняя проекция~Power projection
+reach_d~Война с любой страной мира~Attack any country
+nuke~Ядерная программа~Nuclear program
+nuke_d~Открывает боеголовки (+1 сразу)~Unlocks warheads (+1 at once)
+abm~Щит ПРО~Missile shield
+abm_d~60% перехвата ракет~60% missile interception
+easy~Лёгкий~Easy
+normal~Нормальный~Normal
+hard~Сложный~Hard
+n_war~🔥 {0} объявляет войну: {1}~🔥 {0} declares war on {1}
+n_join~🤝 {0} вступает в войну за {1}~🤝 {0} joins the war for {1}
+n_peace~🕊️ Мир: {0} и {1}~🕊️ Peace: {0} and {1}
+n_paid~🕊️ Мир: {0} и {1} · репарации {2} 🪙~🕊️ Peace: {0} and {1} · reparations {2} 🪙
+n_pact~📜 Пакт о ненападении: {0} и {1}~📜 Non-aggression pact: {0} and {1}
+n_ally~🤝 Альянс: {0} и {1}~🤝 Alliance: {0} and {1}
+n_unally~💔 Альянс расторгнут: {0}~💔 Alliance broken: {0}
+n_call~🤝 {0} присоединяется к вашей войне~🤝 {0} joins your war
+n_nuke~☢️ {0} запускает ракету по {1}!~☢️ {0} launches a missile at {1}!
+n_cap~🏳️ {0} капитулирует перед: {1}~🏳️ {0} surrenders to {1}
+n_tech~🔬 Изучено: {0}~🔬 Researched: {0}
+attack~🚨 НАПАДЕНИЕ!~🚨 UNDER ATTACK!
+attack_h~<p>{0} объявляет вам войну!</p><p>Враг <b style="color:var(--red)">{1}</b> ⚔️ <b style="color:var(--green)">{2}</b> Вы</p><p class="note">Игра на паузе. Наберите армию, предложите мир или примите бой.</p>~<p>{0} declares war on you!</p><p>Enemy <b style="color:var(--red)">{1}</b> ⚔️ <b style="color:var(--green)">{2}</b> You</p><p class="note">The game is paused. Recruit, offer peace or fight.</p>
+fight~⚔️ Принять бой~⚔️ Fight
+prepare~🪖 Сначала подготовиться~🪖 Prepare first
+help~🤝 Союзник просит помощи~🤝 Your ally needs help
+help_h~<p>{0} напал на вашего союзника {1}.</p>~<p>{0} attacked your ally {1}.</p>
+join~Вступить в войну~Join the war
+abandon~Бросить союзника~Abandon ally
+left~Вы вышли из войны~You left the war
+leader~Переговоры ведутся только с лидером коалиции~Talk to the coalition leader
+reject~✋ Противник отклоняет предложение~✋ The enemy rejects your offer
+signed~🕊️ Мир подписан. Перемирие 180 дней~🕊️ Peace signed. 180-day truce
+gifted~🎁 Отношения +15~🎁 Relations +15
+refuse~✋ Отказ: улучшите отношения~✋ Refused: improve relations
+blocked~🛰️ Ракета перехвачена!~🛰️ Missile intercepted!
+yours~🚩 {0} — ваша!~🚩 {0} is yours!
+lost~⚠️ Потеряна территория: {0}~⚠️ Territory lost: {0}
+victory~🏆 ПОБЕДА!~🏆 VICTORY!
+victory_h~<p>{0} капитулирует!</p><p>Трофеи: <b style="color:var(--gold)">{1} 🪙</b></p>~<p>{0} surrenders!</p><p>Loot: <b style="color:var(--gold)">{1} 🪙</b></p>
+cont~Продолжить~Continue
+defeat~💥 ПОРАЖЕНИЕ~💥 DEFEAT
+defeat_h~<p>Ваша держава пала на {0}-й день.</p>~<p>Your nation fell on day {0}.</p>
+newgame~🔄 Новая игра~🔄 New game
+offer~📜 Дипломатическое предложение~📜 Diplomatic offer
+offer_h~<p>{0} предлагает пакт о ненападении на год.</p>~<p>{0} offers a one-year non-aggression pact.</p>
+sign~Подписать~Sign
+decline~Отклонить~Decline
+sue~🕊️ Враг просит мира~🕊️ The enemy sues for peace
+sue_h~<p>{0} предлагает репарации <b>{1} 🪙</b></p>~<p>{0} offers reparations of <b>{1} 🪙</b></p>
+accept~Принять мир~Accept peace
+keep~Продолжать войну~Keep fighting
+truce_left~🕊️ Перемирие ещё {0} дн.~🕊️ Truce for {0} more days
+war_q~🔥 Объявить войну?~🔥 Declare war?
+target~Цель: {0}~Target: {0}
+betray~⚠️ Нарушение договора испортит отношения со всем миром!~⚠️ Breaking a treaty will anger the whole world!
+mayjoin~Союзники цели могут вступить в войну.~The target's allies may join.
+nuke_q~☢️ Ядерный удар?~☢️ Nuclear strike?
+nuke_w~Мир это осудит. Если у противника есть боеголовки, он ответит.~The world will condemn it. A nuclear enemy will retaliate.
+goal_h~<p class="note">Первые месяцы мир спокоен: стройте заводы 🏭, копите армию ⚔️, изучайте технологии 🔬, ищите союзников 🤝. Нажмите на страну, чтобы увидеть действия.</p>~<p class="note">The first months are calm: build factories 🏭, raise an army ⚔️, research 🔬, find allies 🤝. Tap a country to see actions.</p>
+start~▶ Начать~▶ Start
+pick~👆 Выберите свою страну на карте~👆 Pick your country on the map
+resume~💾 Продолжить: {0}, день {1}~💾 Continue: {0}, day {1}
+new_d~Новая игра: {0}~New game: {0}
+intro~Экономика, дипломатия, войны и ядерный паритет в реальном времени.~Real-time economy, diplomacy, war and nuclear deterrence.
+yes~Да, приказываю~Yes, do it
+cancel~Отмена~Cancel
+under~под властью: {0}~ruled by {0}
+s_gold~Казна~Treasury
+s_inc~Доход~Income
+s_pow~Мощь~Power
+s_nuk~ЯО~Nukes
+play~ИГРАТЬ ЗА ЭТУ СТРАНУ~PLAY AS THIS COUNTRY
+t_eco~🏭 Хозяйство~🏭 Economy
+t_army~⚔️ Армия~⚔️ Army
+t_tech~🔬 Наука~🔬 Tech
+max~МАКС~MAX
+plus~+{0} мощи~+{0} power
+warhead~☢️ Боеголовка: {0}~☢️ Warheads: {0}
+warhead_d~Удар: армия −55%, заводы и казна −40%~Strike: army −55%, factories and gold −40%
+nuke_rep~☢️ Итоги удара~☢️ Strike report
+nuke_after~Противник 60 дней не может нанимать войска. Фронт сдвинут в пользу атакующего.~The target cannot recruit for 60 days. The front shifts toward the attacker.
+nuke_fx~армия −55%, заводы −40%~army −55%, factories −40%
+upkeep~Содержание: −{0} 🪙/день~Upkeep: −{0} 🪙/day
+need~нужно: {0}~requires: {0}
+fac~🏭 Построить завод ({0})~🏭 Build factory ({0})
+fac_d~+{0} дохода/день · сейчас от заводов +{1}~+{0} income/day · factories now give +{1}
+lab~🧪 Открыть лабораторию ({0})~🧪 Open laboratory ({0})
+lab_d~+{0} науки/день · сейчас от лабораторий +{1}~+{0} science/day · labs now give +{1}
+ach~🏆 Достижения~🏆 Achievements
+ach_new~🏆 Достижение: {0}~🏆 Achievement: {0}
+a_land1~Первый трофей~First conquest
+a_land1_d~Захватите первую территорию~Capture your first territory
+a_lands5~Региональная держава~Regional power
+a_lands5_d~Владейте 5 территориями~Hold 5 territories
+a_lands20~Империя~Empire
+a_lands20_d~Владейте 20 территориями~Hold 20 territories
+a_lands50~Властелин мира~Ruler of the world
+a_lands50_d~Владейте 50 территориями~Hold 50 territories
+a_surr~Победитель~Victor
+a_surr_d~Добейтесь капитуляции страны~Force a country to surrender
+a_nukefall~Укротитель атома~Atom tamer
+a_nukefall_d~Победите ядерную державу~Defeat a nuclear power
+a_rich~Казначей~Treasurer
+a_rich_d~Накопите 20 000 монет~Save 20,000 coins
+a_army~Военная машина~War machine
+a_army_d~Достигните мощи 10 000~Reach 10,000 military power
+a_fac10~Промышленник~Industrialist
+a_fac10_d~Имейте 10 заводов~Own 10 factories
+a_lab10~Научный центр~Science hub
+a_lab10_d~Имейте 10 лабораторий~Own 10 laboratories
+a_techs~Технологический лидер~Tech leader
+a_techs_d~Изучите все технологии~Research every technology
+a_allies3~Дипломат~Diplomat
+a_allies3_d~Заключите 3 альянса~Form 3 alliances
+a_quest1~Исполнитель~Task taker
+a_quest1_d~Заберите первую награду за задание~Claim your first quest reward
+a_quest15~Неутомимый~Tireless
+a_quest15_d~Выполните 15 заданий~Complete 15 quests
+a_year~Долгожитель~Survivor
+a_year_d~Продержитесь 365 дней~Survive for 365 days
+t_quests~📜 Задания~📜 Quests
+q_inf~🪖 Набрать пехоты: {0}~🪖 Recruit infantry: {0}
+q_arm~🛡️ Набрать бронетехники: {0}~🛡️ Recruit armor: {0}
+q_air~✈️ Набрать авиации: {0}~✈️ Recruit aircraft: {0}
+q_fac~🏭 Построить заводов: {0}~🏭 Build factories: {0}
+q_lab~🧪 Открыть лабораторий: {0}~🧪 Open laboratories: {0}
+q_tech~🔬 Изучить технологию~🔬 Research a technology
+q_gift~🎁 Отправить даров: {0}~🎁 Send gifts: {0}
+q_pact~📜 Заключить пакт о ненападении~📜 Sign a non-aggression pact
+q_ally~🤝 Заключить альянс~🤝 Form an alliance
+q_capture~🚩 Захватить территорий: {0}~🚩 Capture territories: {0}
+q_defeat~🏳️ Добиться капитуляции страны~🏳️ Force a country to surrender
+q_gold~🪙 Накопить в казне: {0}~🪙 Save up in the treasury: {0}
+q_power~⚔️ Увеличить военную мощь на {0}~⚔️ Raise military power by {0}
+q_warhead~☢️ Создать боеголовок: {0}~☢️ Build warheads: {0}
+q_suppress~✊ Подавить восстание~✊ Put down a revolt
+q_claim~🎁 Забрать: {0}~🎁 Claim: {0}
+q_reward~Награда: {0}~Reward: {0}
+q_next~⏳ Новое задание через {0}~⏳ New quest in {0}
+eco_note~Земель: {0} · наука +{1}/д · каждый пакт +3% дохода~Lands: {0} · science +{1}/d · each pact +3% income
+atwar~🔥 Война: {0}~🔥 War: {0}
+open~Открыть противника~View enemy
+st_war~🔥 Война~🔥 War
+st_ally~🤝 Союзник~🤝 Ally
+st_pact~📜 Пакт о ненападении~📜 Non-aggression pact
+st_truce~🕊️ Перемирие~🕊️ Truce
+st_none~Нейтралитет~Neutral
+rel~отношения~relations
+allies~союзники~allies
+none~нет~none
+front~Линия фронта~Front line
+versus~Ваши {0} ⚔️ против {1}~Yours {0} ⚔️ against {1}
+leave~🕊️ Выйти из войны~🕊️ Leave the war
+white~🕊️ Белый мир~🕊️ White peace
+white_d~Без выплат~No payments
+demand~💰 Потребовать репарации~💰 Demand reparations
+demand_d~Нужен явный перевес~Needs a clear edge
+pay~🏳️ Откупиться~🏳️ Buy peace
+pay_d~−40% казны~−40% treasury
+strike~☢️ Ядерный удар~☢️ Nuclear strike
+no_wh~Нет боеголовок~No warheads
+reload~Перезарядка: {0} дн.~Reloading: {0} days
+wh_n~Боеголовок: {0}~Warheads: {0}
+declare~🔥 Объявить войну~🔥 Declare war
+can~Начать захват~Begin the invasion
+far~Далеко: изучите «Дальнюю проекцию»~Too far: research Power projection
+gift~🎁 Отправить помощь~🎁 Send aid
+gift_d~Отношения +15~Relations +15
+pact~📜 Пакт о ненападении~📜 Non-aggression pact
+pact_d~Отношения от 0~Relations 0+
+unally~💔 Расторгнуть альянс~💔 Break alliance
+ally~🤝 Заключить альянс~🤝 Form alliance
+ally_d~Отношения от 40, макс. 4~Relations 40+, max 4
+call~📣 Позвать на помощь~📣 Call for help
+call_d~Отношения от 40~Relations 40+
+goal~цель~goal
+power~мощь~power
+menu~☰ Меню~☰ Menu
+back~▶ Вернуться~▶ Resume
+settings~⚙️ Настройки~⚙️ Settings
+lang_h~Язык интерфейса~Interface language
+restart~🔄 Начать заново~🔄 Restart
+wipe_q~Стереть прогресс?~Erase progress?
+day~День {0}~Day {0}
+close~Закрыть~Close
+donate~💰 Поддержать разработчика~💰 Support the developer
+donate_h~Спасибо, что играете! Поддержка помогает развивать игру.~Thanks for playing! Your support helps the game grow.
+card~💳 Донат картой~💳 Donate by card
+usdt~Тезер (сеть ТРС-20)~USDT (TRC20 network)
+copy~📋 Скопировать адрес~📋 Copy address
+copied~✅ Адрес скопирован~✅ Address copied
+nocopy~Не удалось скопировать: выделите адрес вручную~Copy failed: select the address manually
+tip_t~💡 Подсказка {0} из {1}~💡 Tip {0} of {1}
+tip_1~<b>Фронт.</b> Стрелка показывает удар. Чем вы сильнее, тем быстрее наступление. Армия делится между войнами.~<b>Front.</b> The arrow shows the attack. The stronger you are, the faster you advance. Your army is split between wars.
+tip_2~<b>Мир.</b> Нажмите на противника и выберите условия. Переговоры ведёт только лидер коалиции.~<b>Peace.</b> Tap the enemy and pick the terms. Only the coalition leader negotiates.
+tip_3~<b>Заводы</b> дают золото на войска и их содержание.~<b>Factories</b> earn gold for troops and upkeep.
+tip_4~<b>Завоевания.</b> Восстание подавите за 30 дней. Против сильнейших собирается коалиция.~<b>Conquest.</b> Put revolts down within 30 days. The strongest face a coalition.
+tip_pause~Время на паузе.~Time is paused.
+tip_next~Дальше~Next
+tip_done~Понятно~Got it
+tip_skip~Пропустить~Skip
+est_ratio~Соотношение сил~Balance of power
+est_sides~Вы {0} ⚔️ противник {1}~You {0} ⚔️ enemy {1}
+est_help~С учётом союзников цели: {0}~Including the target's allies: {0}
+est_win~⏱️ Примерный срок полного захвата: {0} дн. (территорий: {1})~⏱️ Estimated time to take everything: {0} days (territories: {1})
+est_long~⏱️ Затяжная война: за 2 года займёте около {0} из {1}~⏱️ A long war: about {0} of {1} territories in 2 years
+est_lose~⚠️ Враг сильнее: через {0} дн. вы можете потерять территорию~⚠️ The enemy is stronger: you may lose a territory in {0} days
+est_note~Грубый прогноз, без новых наборов.~Rough forecast, no new recruits.
+rep_t~📊 Итоги войны~📊 War report
+rep_vs~Противник: {0} · длительность: {1} дн.~Enemy: {0} · length: {1} days
+rep_mine~Ваши потери (мощь)~Your losses (power)
+rep_foe~Потери врага (мощь)~Enemy losses (power)
+rep_got~🚩 Захвачено вашей стороной~🚩 Taken by your side
+rep_lost~⚠️ Потеряно вашей стороной~⚠️ Lost by your side
+snd_on~🔊 Звук: вкл~🔊 Sound: on
+snd_off~🔇 Звук: выкл~🔇 Sound: off
+war_with~🟢 Ваша сторона: {0}~🟢 Your side: {0}
+war_foe~🔴 Противник: {0}~🔴 Enemy side: {0}
+front_us~🚩 Ваше наступление: {0}, занято {1}%~🚩 Your advance: {0}, {1}% taken
+front_them~⚠️ Враг наступает: {0}, занято {1}%~⚠️ Enemy advance: {0}, {1}% taken
+front_none~Фронт пока на месте~The front has not moved yet
+rv_free~🗽 {0} освобождается из-под власти {1}~🗽 {0} breaks free from {1}
+rv_alert~✊ Восстание: {0}. 30 дней на подавление~✊ Revolt in {0}. 30 days to put it down
+rv_state~Волнения в этой земле: {0}%~Unrest in this land: {0}%
+rv_left~✊ Идёт восстание! Освободится через {0} дн.~✊ In revolt! Breaks free in {0} days
+rv_btn~🪖 Ввести гарнизон~🪖 Send a garrison
+rv_btn_d~Пехота −2%~Infantry −2%
+rv_row~✊ Восстание: {0}~✊ Revolt: {0}
+rv_days~Осталось дней: {0}~Days left: {0}
+co_form~⚖️ Коалиция против: {0}~⚖️ A coalition forms against {0}
+co_end~⚖️ Коалиция против {0} распалась~⚖️ The coalition against {0} has broken up
+co_you~<p>Против вас объединились: {0}</p><p class="note">Они могут напасть вместе. Дары улучшают отношения: при отношениях выше 20 страна выходит из коалиции.</p>~<p>United against you: {0}</p><p class="note">They may attack together. Gifts improve relations: above 20 a country leaves the coalition.</p>
+co_ask~<p>{0} пугает соседей. Коалиция: {1}</p><p class="note">Вступление испортит отношения с этой державой.</p>~<p>{0} is alarming its neighbours. Coalition: {1}</p><p class="note">Joining will sour relations with that power.</p>
+co_join~⚖️ Вступить в коалицию~⚖️ Join the coalition
+co_stay~Остаться в стороне~Stay out
+co_war~<p>Коалиция объявила войну: {0}. Присоединиться?</p>~<p>The coalition has declared war on {0}. Join?</p>
+co_stayout~Не вмешиваться~Hold back
+co_in~⚖️ Участник коалиции против: {0}~⚖️ Member of the coalition against {0}
+co_vsyou~⚖️ Против вас коалиция: {0}~⚖️ A coalition against you: {0}
+fx_g~{0} 🪙~{0} 🪙
+fx_s~{0} 🔬~{0} 🔬
+fx_i~пехота {0}~infantry {0}
+fx_a~бронетехника {0}~armor {0}
+fx_f~авиация {0}~air force {0}
+fx_fac~заводы {0}~factories {0}
+fx_lab~лаборатории {0}~labs {0}
+fx_uup~волнения растут~more unrest
+fx_udn~спокойствие~calm
+fx_rup~отношения лучше~better relations
+fx_rdn~отношения хуже~worse relations
+fx_none~без последствий сразу~no immediate effect`
+.split('\n').forEach(l=>{const [k,r,e]=l.split('~');I18N.ru[k]=r;I18N.en[k]=e});
+
+let LANG=null; try{const v=localStorage.getItem('gsrt_lang'); if(v==='ru'||v==='en') LANG=v}catch(e){}
+const L=(k,...a)=>(I18N[LANG||'ru'][k]??k).replace(/\{(\d)\}/g,(m,i)=>a[i]);
+const DONATE_URL='https://www.donationalerts.com/r/insen001', USDT='TQHjTFHCj4sxySCgiTmq2uRsK4fMugwfDj';
+const buzz=s=>{const h=window.Telegram?.WebApp; if(h?.initData) h.HapticFeedback?.impactOccurred?.(s)};
+const EN={'United States of America':'USA','Dem. Rep. Congo':'DR Congo','Congo':'Rep. Congo','S. Sudan':'South Sudan','Central African Rep.':'CAR','W. Sahara':'Western Sahara','Bosnia and Herz.':'Bosnia and Herzegovina','Dominican Rep.':'Dominican Republic','Solomon Is.':'Solomon Islands','Eq. Guinea':'Equatorial Guinea','N. Cyprus':'Northern Cyprus','Macedonia':'North Macedonia','eSwatini':'Eswatini','Falkland Is.':'Falkland Islands','Fr. S. Antarctic Lands':'French Southern Lands'};
 
 /* золото, доход, пехота, танки, авиация, боеголовки, наука, наука/д */
 const MAJORS = {
@@ -164,7 +554,44 @@ const TECHS = {
 };
 const DIFF = {easy:{n:'Лёгкий',ai:.75,grace:360,aggr:.5},normal:{n:'Нормальный',ai:1,grace:240,aggr:1},hard:{n:'Сложный',ai:1.3,grace:150,aggr:1.6}};
 const SAVE_KEY = 'gsrt_save_v2';
-const NUKE_COST = 1500, GOAL = 0.4;
+const NUKE_COST = 1500;
+const ACH_KEY = 'gsrt_ach';
+/* достижения: [ключ, значок, цель] */
+const ACH = [['land1','🚩',1],['lands5','🗺️',5],['lands20','🌍',20],['lands50','👑',50],['surr','🏳️',1],['nukefall','☢️',1],['rich','💰',20000],['army','⚔️',10000],['fac10','🏭',10],['lab10','🧪',10],['techs','🔬',9],['allies3','🤝',3],['quest1','📜',1],['quest15','🎖️',15],['year','📅',365]];
+
+/* дилеммы: [ru,en]; fx: g золото, s наука, i/a/f войска, fac, lab, u волнения, r отношения; next: [ключ, дней, шанс] */
+const EVENTS = {
+ riot:{"title":["✊ Бунт в столице","✊ Riot in the capital"],"text":["Толпа требует хлеба и снижения налогов.","The crowd demands bread and lower taxes."],"ch":[{"n":["Уступить","Give in"],"fx":{"g":-200,"u":-0.3}},{"n":["Подавить","Crush it"],"fx":{"u":0.25,"i":5},"next":["underground",90,0.7]}]},
+ strike:{"title":["🏭 Забастовка на заводах","🏭 Factory strike"],"text":["Рабочие остановили цеха.","Workers have stopped the lines."],"ch":[{"n":["Поднять зарплаты","Raise wages"],"fx":{"g":-250},"next":["boom",100,0.6]},{"n":["Разогнать","Break it up"],"fx":{"u":0.2},"next":["sabotage",80,0.6]}]},
+ refugees:{"title":["🕊️ Беженцы на границе","🕊️ Refugees at the border"],"text":["Мир смотрит на ваше решение.","The world is watching."],"ch":[{"n":["Принять","Admit them"],"fx":{"g":-150,"r":8},"next":["settlers",150,0.8]},{"n":["Закрыть границу","Close the border"],"fx":{"r":-8}}]},
+ arms:{"title":["💼 Сделка с оружейниками","💼 Arms dealers’ offer"],"text":["Партия оружия со скидкой, но о ней узнают.","Cheap weapons, but word will get out."],"ch":[{"n":["Купить","Buy"],"fx":{"g":-300,"i":15,"r":-5},"next":["dealers",90,0.7]},{"n":["Отказаться","Decline"],"fx":{"r":3}}]},
+ grant:{"title":["🔬 Учёные просят грант","🔬 Scientists ask for a grant"],"text":["Обещают прорыв.","They promise a breakthrough."],"ch":[{"n":["Финансировать","Fund it"],"fx":{"g":-200,"s":120},"next":["breakthrough",120,0.6]},{"n":["Отложить","Postpone"],"fx":{"g":100}}]},
+ harvest:{"title":["🌾 Неурожай","🌾 Poor harvest"],"text":["Хлеб дорожает.","Bread prices are climbing."],"ch":[{"n":["Закупить зерно","Import grain"],"fx":{"g":-250,"u":-0.1}},{"n":["Ничего не делать","Do nothing"],"fx":{"u":0.2}}]},
+ flood:{"title":["🌊 Наводнение","🌊 Flood"],"text":["Реки вышли из берегов.","Rivers have burst their banks."],"ch":[{"n":["Отправить армию на помощь","Send the army to help"],"fx":{"i":-10,"u":-0.15}},{"n":["Выделить деньги","Pay for relief"],"fx":{"g":-200,"r":3}}]},
+ epidemic:{"title":["🦠 Эпидемия","🦠 Epidemic"],"text":["Болезнь быстро расходится по городам.","A disease is spreading through the cities."],"ch":[{"n":["Карантин","Quarantine"],"fx":{"g":-300}},{"n":["Не закрывать города","Keep cities open"],"fx":{"g":100,"i":-25,"u":0.15}}]},
+ oil:{"title":["🛢️ Найдена нефть","🛢️ Oil discovery"],"text":["Геологи нашли большое месторождение.","Geologists have found a large field."],"ch":[{"n":["Построить добычу","Build the wells"],"fx":{"g":-200,"fac":2}},{"n":["Продать права","Sell the rights"],"fx":{"g":300,"u":0.05}}]},
+ spy:{"title":["🕵️ Пойман шпион","🕵️ Spy caught"],"text":["Он копировал военные планы.","He was copying military plans."],"ch":[{"n":["Публичный суд","Public trial"],"fx":{"r":-6,"u":-0.1}},{"n":["Тайно обменять","Swap him quietly"],"fx":{"s":80}}]},
+ parade:{"title":["🎖️ Военный парад","🎖️ Military parade"],"text":["Генералы хотят показать силу.","The generals want to show strength."],"ch":[{"n":["Устроить парад","Hold it"],"fx":{"g":-150,"u":-0.15,"r":-4}},{"n":["Сэкономить","Save the money"],"fx":{"g":50}}]},
+ press:{"title":["📰 Скандал в прессе","📰 Press scandal"],"text":["Газеты пишут о взятках министра.","The papers report a minister taking bribes."],"ch":[{"n":["Отдать министра под суд","Prosecute the minister"],"fx":{"g":150,"u":-0.1}},{"n":["Замять","Bury the story"],"fx":{"u":0.1},"next":["leak",80,0.8]}]},
+ tax:{"title":["💰 Налоговая реформа","💰 Tax reform"],"text":["Министр финансов предлагает выбор.","The finance minister offers a choice."],"ch":[{"n":["Поднять налоги","Raise taxes"],"fx":{"g":400,"u":0.2}},{"n":["Снизить налоги","Cut taxes"],"fx":{"g":-200,"u":-0.2},"next":["boom",120,0.5]}]},
+ draft:{"title":["🪖 Всеобщий призыв","🪖 Conscription"],"text":["Штаб просит больше людей.","The staff asks for more people."],"ch":[{"n":["Объявить призыв","Call people up"],"fx":{"i":40,"u":0.2}},{"n":["Только добровольцы","Volunteers only"],"fx":{"g":-100,"i":12}}]},
+ pilots:{"title":["✈️ Нехватка пилотов","✈️ Pilot shortage"],"text":["Самолётам не хватает экипажей.","Aircraft are short of crews."],"ch":[{"n":["Открыть лётную школу","Open a flight school"],"fx":{"g":-300,"f":8}},{"n":["Подождать","Wait"],"fx":{}}]},
+ tanks:{"title":["🛡️ Новый танк","🛡️ New tank design"],"text":["КБ показало прототип.","A design bureau has shown a prototype."],"ch":[{"n":["Запустить в серию","Mass-produce it"],"fx":{"g":-350,"a":15}},{"n":["Продать чертежи","Sell the plans"],"fx":{"g":200,"r":3}}]},
+ brain:{"title":["🎓 Утечка мозгов","🎓 Brain drain"],"text":["Инженеры уезжают за границу.","Engineers are moving abroad."],"ch":[{"n":["Поднять оклады","Raise salaries"],"fx":{"g":-200,"s":60}},{"n":["Запретить выезд","Ban travel"],"fx":{"u":0.1,"r":-4}}]},
+ lab_fire:{"title":["🔥 Пожар в лаборатории","🔥 Laboratory fire"],"text":["Часть архивов под угрозой.","Part of the archive is at risk."],"ch":[{"n":["Восстановить за счёт казны","Rebuild with state money"],"fx":{"g":-200}},{"n":["Смириться с потерей","Accept the loss"],"fx":{"s":-100}}]},
+ summit:{"title":["🌐 Мировой саммит","🌐 World summit"],"text":["Вас приглашают выступить.","You are invited to speak."],"ch":[{"n":["Щедрая помощь миру","Pledge generous aid"],"fx":{"g":-300,"r":10}},{"n":["Жёсткая речь","Give a tough speech"],"fx":{"r":-6,"u":-0.1}}]},
+ games:{"title":["🏟️ Спортивные игры","🏟️ Sports games"],"text":["Страна может принять игры.","Your country can host the games."],"ch":[{"n":["Принять игры","Host them"],"fx":{"g":-400,"r":8,"u":-0.2}},{"n":["Отказаться","Decline"],"fx":{}}]},
+ smuggle:{"title":["📦 Контрабанда","📦 Smuggling"],"text":["Граница протекает.","The border is leaking."],"ch":[{"n":["Усилить таможню","Tighten customs"],"fx":{"i":-5,"g":200}},{"n":["Брать долю","Take a cut"],"fx":{"g":300,"r":-5}}]},
+ bank:{"title":["🏦 Банковская паника","🏦 Bank run"],"text":["Вкладчики штурмуют банки.","Depositors are storming the banks."],"ch":[{"n":["Спасти банки","Bail the banks out"],"fx":{"g":-350}},{"n":["Пусть разоряются","Let them fail"],"fx":{"u":0.2,"fac":-1}}]},
+ underground:{"title":["🕯️ Подполье","🕯️ The underground"],"text":["Разогнанные протестующие создали тайную сеть.","The protesters you crushed have formed a secret network."],"ch":[{"n":["Объявить амнистию","Offer an amnesty"],"fx":{"g":-150,"u":-0.2}},{"n":["Провести аресты","Make arrests"],"fx":{"u":0.15},"next":["uprising",90,0.6]}],"follow":true},
+ uprising:{"title":["🔥 Мятеж в гарнизоне","🔥 Garrison mutiny"],"text":["Часть солдат перешла на сторону подполья.","Some soldiers have joined the underground."],"ch":[{"n":["Начать переговоры","Negotiate"],"fx":{"g":-300,"u":-0.3}},{"n":["Штурмовать казармы","Storm the barracks"],"fx":{"i":-30,"a":-5,"u":0.1}}],"follow":true},
+ sabotage:{"title":["🧨 Саботаж","🧨 Sabotage"],"text":["Обиженные рабочие портят станки.","Angry workers are wrecking machines."],"ch":[{"n":["Извиниться и заплатить","Apologise and pay"],"fx":{"g":-300,"u":-0.2}},{"n":["Нанять охрану","Hire guards"],"fx":{"g":-100,"fac":-1}}],"follow":true},
+ boom:{"title":["📈 Подъём производства","📈 Industrial upswing"],"text":["Ваша щедрость окупается.","Your generosity is paying off."],"ch":[{"n":["Вложить в заводы","Invest in factories"],"fx":{"fac":2}},{"n":["Забрать прибыль","Take the profit"],"fx":{"g":450}}],"follow":true},
+ settlers:{"title":["🧳 Переселенцы обжились","🧳 The newcomers settle in"],"text":["Среди них много мастеров и учёных.","Many of them are skilled workers and scientists."],"ch":[{"n":["Дать им работу","Give them jobs"],"fx":{"fac":1,"s":100}},{"n":["Позвать в армию","Recruit them"],"fx":{"i":30}}],"follow":true},
+ dealers:{"title":["💣 Торговцы вернулись","💣 The dealers return"],"text":["Теперь они угрожают раскрыть сделку.","Now they threaten to expose the deal."],"ch":[{"n":["Заплатить за молчание","Pay for silence"],"fx":{"g":-250}},{"n":["Пусть раскрывают","Let them talk"],"fx":{"r":-10}}],"follow":true},
+ breakthrough:{"title":["💡 Прорыв","💡 Breakthrough"],"text":["Ваши учёные добились результата.","Your scientists have delivered."],"ch":[{"n":["Использовать дома","Keep it at home"],"fx":{"s":250}},{"n":["Продать патент","Sell the patent"],"fx":{"g":500,"r":3}}],"follow":true},
+ leak:{"title":["📢 Утечка документов","📢 Documents leaked"],"text":["Скрытый скандал всплыл наружу.","The buried scandal has surfaced."],"ch":[{"n":["Отставка кабинета","Dismiss the cabinet"],"fx":{"g":-200,"u":-0.1}},{"n":["Всё отрицать","Deny everything"],"fx":{"u":0.25,"r":-5}}],"follow":true}
+};
 
 /* ================= ЗВУК (Web Audio) ================= */
 const SFX = {
@@ -185,38 +612,57 @@ const SFX = {
     s.buffer=b; f.type='lowpass'; f.frequency.value=freq; g.gain.value=vol;
     s.connect(f).connect(g).connect(c.destination); s.start(c.currentTime+delay);
   },
-  click(){this.tone(620,.06,'triangle',.05)},
+  click(){buzz('light');this.tone(620,.06,'triangle',.05)},
   buy(){this.tone(520,.08,'square',.03);this.tone(780,.1,'square',.03,.06)},
   error(){this.tone(160,.15,'sawtooth',.05)},
   siren(){for(let i=0;i<3;i++){this.tone(380,.45,'sawtooth',.05,i*.9,760);this.tone(760,.45,'sawtooth',.05,i*.9+.45,380)}},
-  capture(){this.noise(.3,.25,900);this.tone(330,.12,'triangle',.07,.05);this.tone(495,.2,'triangle',.07,.15)},
+  capture(){buzz('medium');this.noise(.3,.25,900);this.tone(330,.12,'triangle',.07,.05);this.tone(495,.2,'triangle',.07,.15)},
   peace(){[523,659,784].forEach((f,i)=>this.tone(f,.5,'sine',.06,i*.12))},
   victory(){[392,523,659,784,659,1046].forEach((f,i)=>this.tone(f,.35,'triangle',.09,i*.16))},
   launch(){this.tone(90,1.4,'sawtooth',.06,0,600);this.noise(1.4,.12,1500)},
-  boom(){this.noise(2.2,.8,500);this.tone(80,1.6,'sine',.3,0,25)}
+  boom(){buzz('heavy');this.noise(2.2,.8,500);this.tone(80,1.6,'sine',.3,0,25)}
 };
 
 /* ================= УТИЛИТЫ ================= */
 const $ = id => document.getElementById(id);
-const fmt = n => { n=Math.floor(n); const a=Math.abs(n); return a>=1e6?(n/1e6).toFixed(1)+'M':a>=1e4?(n/1e3).toFixed(1)+'k':String(n); };
+const fmt = n => { n=Math.floor(n); const a=Math.abs(n); return a>=1e6?(n/1e6).toFixed(1)+(LANG==='en'?'M':'М'):a>=1e4?(n/1e3).toFixed(1)+(LANG==='en'?'k':'к'):String(n); };
 const flag = iso => (!iso||iso==='xx') ? '🌐 ' : `<img class="flag" src="https://flagcdn.com/w40/${iso}.png" alt="" onerror="this.style.display='none'">`;
 const rnd = (a,b) => a+Math.random()*(b-a);
 const pairKey = (a,b) => a<b ? a+'|'+b : b+'|'+a;
 
 /* ================= ИГРА ================= */
 const game = {
-  T:{}, ids:[], N:{}, rel:{}, pact:{}, ally:{}, truce:{}, wars:[], news:[],
-  player:null, sel:null, day:0, speed:0, diff:'normal', mode:'pol', tab:'eco', qty:1,
-  won:false, over:false, acc:0, last:0, fx:[], shake:0, modalQ:[], modalOpen:false, ready:false, flags:{},
+  T:{}, ids:[], N:{}, rel:{}, pact:{}, ally:{}, truce:{}, wars:[], quests:[], qHist:[],
+  player:null, sel:null, day:0, speed:0, diff:'normal', tab:'eco', qty:1,
+  over:false, acc:0, last:0, fx:[], shake:0, modalQ:[], modalOpen:false, ready:false, flags:{}, mapVersion:0, lastFrame:'',
+  coal:null, coalWait:0, chain:[], evLog:[], tipDone:false, tipOpen:false, tipStep:0,
 
   /* ---------- запуск ---------- */
   init(){
     this.cv=$('map'); this.ctx=this.cv.getContext('2d');
     this.tr=d3.zoomIdentity;
-    this.zoom=d3.zoom().scaleExtent([.8,16]).clickDistance(8).on('zoom',e=>{this.tr=e.transform});
+    this.globe=true; this.rot=[-30,-30]; let last=null;
+const pt=e=>e&&(e.touches?(e.touches.length===1?e.touches[0]:null):e.type==='mousemove'||e.type==='mousedown'?e:null);
+this.zoom=d3.zoom().scaleExtent([.8,16]).clickDistance(8)
+.on('start',e=>{ const p=pt(e.sourceEvent); last=p&&[p.clientX,p.clientY]; if(e.sourceEvent) d3.select(this.cv).interrupt('spin'); })
+.on('zoom',e=>{
+if(!this.globe){ this.tr=e.transform; return; }
+const k=e.transform.k, p=pt(e.sourceEvent);
+if(p&&last){ const f=57.3/(this.proj.scale()*k); this.rot=[this.rot[0]+(p.clientX-last[0])*f, Math.max(-80,Math.min(80,this.rot[1]-(p.clientY-last[1])*f))]; this.dirty=true; }
+last=p&&[p.clientX,p.clientY];
+this.tr=d3.zoomIdentity.translate(this.W/2*(1-k),this.H/2*(1-k)).scale(k); this.cv.__zoom=this.tr;
+});
+$('globeBtn').onclick=()=>{
+      if(!this.ready) return;
+      SFX.click(); this.globe=!this.globe; this.layout(); this.labelMapButton();
+    };
     d3.select(this.cv).call(this.zoom).on('dblclick.zoom',null);
     this.cv.addEventListener('click',e=>this.onMapClick(e));
-    window.addEventListener('resize',()=>{ if(this.ready){this.layout();} });
+    window.addEventListener('resize',()=>{ clearTimeout(this.rz); this.rz=setTimeout(()=>{
+      if(!this.ready) return; const k=this.tr.k, g=this.proj.invert(this.tr.invert([this.W/2,this.H/2])); this.layout();
+      if(g){ const p=this.proj(g); d3.select(this.cv).call(this.zoom.transform,d3.zoomIdentity.translate(this.W/2-p[0]*k,this.H/2-p[1]*k).scale(k)); }
+      this.render() },150) });
+    try{ this.tipDone=!!localStorage.getItem('gsrt_tip_done') }catch(e){}
     this.bindUI(); this.load();
   },
 
@@ -227,6 +673,7 @@ const game = {
         try{ const r=await fetch(u); if(r.ok){data=await r.json();break;} }catch(e){}
       }
       if(!data) throw new Error('нет карты');
+      this.topo=data;
       const geoms=data.objects.countries.geometries;
       const fc=topojson.feature(data,data.objects.countries);
       const nb=topojson.neighbors(geoms);
@@ -238,7 +685,7 @@ const game = {
         // центр берём по крупнейшему куску (иначе США и Франция "уезжают" в океан)
         let main=f.geometry;
         if(main.type==='MultiPolygon') main=main.coordinates.map(c=>({type:'Polygon',coordinates:c})).sort((a,b)=>d3.geoArea(b)-d3.geoArea(a))[0];
-        this.T[id]={id,ru:m.ru,iso:m.iso,f,main,size,center:d3.geoCentroid(main),hue:(i*137.508)%360,
+        this.T[id]={id,ru:m.ru,nameEn:EN[id]||id,get name(){return LANG==='en'?this.nameEn:this.ru},iso:m.iso,f,main,size,center:d3.geoCentroid(main),hue:(i*137.508)%360,
           adj:nb[i].map(j=>names[j]).filter(n=>n!=='Antarctica'),
           inc:mj?mj[1]:Math.floor(12+size*60), sciInc:mj?mj[7]:Math.floor(1+size*3), owner:id, unrest:0};
         this.ids.push(id);
@@ -253,18 +700,20 @@ const game = {
       this.newWorld(); this.layout(); this.ready=true;
       $('loading').classList.add('hidden');
       requestAnimationFrame(t=>this.loop(t));
-      this.startScreen();
+      this.applyLang(); LANG?this.startScreen():this.langScreen();
     }catch(e){
       console.error(e);
-      $('loadText').innerHTML='Не удалось загрузить карту.<br>Проверьте интернет и обновите страницу.';
+      $('loadText').innerHTML=L('nomap');
     }
   },
 
   newWorld(){
-    this.N={}; this.rel={}; this.pact={}; this.ally={}; this.truce={}; this.wars=[]; this.news=[]; this.fx=[];
-    this.day=0; this.player=null; this.sel=null; this.won=false; this.over=false; this.speed=0; this.modalQ=[];
+    this.N={}; this.rel={}; this.pact={}; this.ally={}; this.truce={}; this.wars=[]; this.quests=[]; this.qHist=[]; this.fx=[];
+    this.day=0; this.player=null; this.sel=null; this.over=false; this.speed=0; this.modalQ=[];
+    this.pendingEvent=null; this.rich=false; this.qty=1; this.shake=0;
+    this.mapVersion++; this.borderMeshes=null; this.coal=null; this.coalWait=0; this.chain=[]; this.evLog=[]; this.tipOpen=false;
     this.ids.forEach(id=>{
-      const t=this.T[id], m=MAJORS[id]; t.owner=id; t.unrest=0;
+      const t=this.T[id], m=MAJORS[id]; t.owner=id; t.unrest=0; t.rv=0;
       this.N[id]={id, gold:m?m[0]:Math.floor(200+t.size*1500), sci:m?m[6]:Math.floor(10+t.size*80),
         inf:m?m[2]:Math.floor(30+t.size*150), arm:m?m[3]:Math.floor(4+t.size*30), air:m?m[4]:Math.floor(1+t.size*8), nuk:m?m[5]:0,
         fac:0, lab:0, tech:{}, cap:id, alive:true, aggr:rnd(.2,1), nukeDay:0};
@@ -283,24 +732,46 @@ const game = {
   },
 
   layout(){
+    d3.select(this.cv).interrupt().interrupt('spin');
     this.W=innerWidth; this.H=innerHeight; this.dpr=Math.min(devicePixelRatio||1,2);
     this.cv.width=this.W*this.dpr; this.cv.height=this.H*this.dpr;
-    this.proj=d3.geoNaturalEarth1().fitExtent([[10,60],[this.W-10,this.H-60]],this.fc);
-    const gp=d3.geoPath(this.proj);
-    this.ids.forEach(id=>{
-      const t=this.T[id]; t.p=new Path2D(gp(t.f)); [t.x,t.y]=this.proj(t.center); t.b=gp.bounds(t.main);
-      t.pts=[]; const g=t.main; (g.type==='Polygon'?[g.coordinates[0]]:[]).forEach(r=>r.forEach(c=>t.pts.push(this.proj(c))));
-      if(!t.pts.length) t.pts=[[t.x,t.y]];
-    });
+    const margin=Math.min(60,this.H*.2);
+    this.proj=(this.globe?d3.geoOrthographic().rotate(this.rot):d3.geoNaturalEarth1())
+.fitExtent([[10,margin],[this.W-10,this.H-margin]],this.globe?{type:'Sphere'}:this.fc);
+const gp=this.project();
+this.bySize=this.ids.map(id=>this.T[id]).sort((a,b)=>b.size-a.size);
     const b=gp.bounds(this.fc), mh=b[1][1]-b[0][1];
-    const k=Math.max(1,Math.min(3.5,this.H*.55/mh)); // на телефоне сразу крупнее
+    const k=this.globe?1:Math.max(1,Math.min(3.5,this.H*.55/mh)); // на телефоне сразу крупнее
     d3.select(this.cv).call(this.zoom.transform,d3.zoomIdentity.translate(this.W/2*(1-k),this.H/2*(1-k)).scale(k));
     this.zoom.translateExtent([[-this.W*.3,-this.H*.3],[this.W*1.3,this.H*1.3]]);
   },
 
-  flyTo(id){
+project(){
+if(this.globe) this.proj.rotate(this.rot);
+const gp=d3.geoPath(this.proj), front=[-this.rot[0],-this.rot[1]], R=this.proj.scale(), [ox,oy]=this.proj.translate();
+// точки с обратной стороны прижимаются к краю диска
+const xy=(c,vis)=>{ const p=this.proj(c); if(vis) return p; const d=Math.hypot(p[0]-ox,p[1]-oy)||1; return [ox+(p[0]-ox)*R/d,oy+(p[1]-oy)*R/d]; };
+const see=c=>!this.globe||d3.geoDistance(c,front)<1.5;
+this.sphere=this.globe?new Path2D(gp({type:'Sphere'})):null;
+this.grid=this.globe?new Path2D(gp(d3.geoGraticule10())):null;
+this.ids.forEach(id=>{
+const t=this.T[id]; t.vis=see(t.center); t.p=new Path2D(gp(t.f)||''); [t.x,t.y]=xy(t.center,t.vis); t.b=gp.bounds(t.main);
+const g=t.main; t.pts=g.type==='Polygon'?g.coordinates[0].map(c=>xy(c,see(c))):[];
+if(!t.pts.length) t.pts=[[t.x,t.y]];
+});
+this.dirty=false; this.borderKey=null; this.mapVersion++; return gp;
+},
+
+flyTo(id){
     const t=this.T[id]; if(!t) return;
-    const size=Math.max(t.b[1][0]-t.b[0][0],t.b[1][1]-t.b[0][1],8);
+if(this.globe){
+const to=[-t.center[0],Math.max(-80,Math.min(80,-t.center[1]))], from=this.rot.slice();
+to[0]=from[0]+((to[0]-from[0])%360+540)%360-180;
+d3.select(this.cv).transition('spin').duration(900).tween('rot',()=>{ const i=d3.interpolate(from,to); return u=>{this.rot=i(u); this.dirty=true}; });
+d3.select(this.cv).transition().duration(900).call(this.zoom.scaleTo,Math.max(1.6,this.tr.k));
+return;
+}
+const size=Math.max(t.b[1][0]-t.b[0][0],t.b[1][1]-t.b[0][1],8);
     const k=Math.max(1.5,Math.min(9,Math.min(this.W,this.H)*.4/size));
     const cy=this.W<768?this.H*.34:this.H/2;
     d3.select(this.cv).transition().duration(900).ease(d3.easeCubicInOut)
@@ -309,16 +780,49 @@ const game = {
 
   /* ---------- расчёты ---------- */
   lands(n){ return this.ids.filter(id=>this.T[id].owner===n) },
-  power(n){ const x=this.N[n]; return x.inf+x.arm*4*(x.tech.tank?1.3:1)+x.air*10*(x.tech.sky?1.3:1) },
-  income(n){
-    const x=this.N[n]; let v=x.fac*5;
-    this.ids.forEach(id=>{const t=this.T[id]; if(t.owner===n) v+=t.inc*(id===n?1:.7)*(1-.6*t.unrest)});
-    const trade=this.ids.filter(o=>o!==n&&this.N[o].alive&&(this.ally[pairKey(n,o)]||this.pact[pairKey(n,o)]>this.day)).length;
+  unitPower(n,k,count=1){
+    const tech=this.N[n].tech;
+    return count*UNITS[k].p*((k==='arm'&&tech.tank)||(k==='air'&&tech.sky)?1.3:1);
+  },
+  power(n){
+    const x=this.N[n];
+    return x.inf+this.unitPower(n,'arm',x.arm)+this.unitPower(n,'air',x.air);
+  },
+  income(n, lands=this.lands(n), trade){
+    const x=this.N[n]; let v=this.facBonus(x.fac);
+    for(const id of lands){
+      const t=this.T[id];
+      v+=t.inc*(id===n?1:.7)*(1-.6*t.unrest);
+    }
+    trade??=this.ids.filter(o=>o!==n&&this.N[o].alive&&(this.ally[pairKey(n,o)]||this.pact[pairKey(n,o)]>this.day)).length;
     v*=(x.tech.ind?1.25:1)*(1+Math.min(trade,8)*.03);
     if(this.player&&n!==this.player) v*=DIFF[this.diff].ai;
     return v;
   },
-  sciIncome(n){ return this.lands(n).reduce((s,id)=>s+this.T[id].sciInc*(id===n?1:.5),0)+this.N[n].lab },
+  sciIncome(n, lands=this.lands(n)){ return lands.reduce((s,id)=>s+this.T[id].sciInc*(id===n?1:.5),0)+this.labBonus(this.N[n].lab) },
+  collectDailyIncome(alive){
+    const owned=new Map(), trade=new Map();
+    for(const id of this.ids){
+      const owner=this.T[id].owner;
+      if(!owned.has(owner)) owned.set(owner,[]);
+      owned.get(owner).push(id);
+    }
+    for(const key of new Set([...Object.keys(this.ally),...Object.keys(this.pact)])){
+      if(!this.ally[key]&&!(this.pact[key]>this.day)) continue;
+      const [a,b]=key.split('|');
+      if(a===b||!this.N[a]?.alive||!this.N[b]?.alive) continue;
+      trade.set(a,(trade.get(a)||0)+1);
+      trade.set(b,(trade.get(b)||0)+1);
+    }
+    for(const id of alive){
+      const n=this.N[id], lands=owned.get(id)||[];
+      n.gold+=this.income(id,lands,trade.get(id)||0)-this.upkeep(id);
+      n.sci+=this.sciIncome(id,lands);
+      if(n.gold<0){ n.gold=0; n.inf*=.995; n.arm*=.995; n.air*=.995; }
+    }
+  },
+  facBonus(f){ return f*(f+9)/2 }, // 5, 6, 7, 8… за каждый следующий завод
+  labBonus(l){ return l*(l+1)/2 }, // 1, 2, 3, 4… за каждую следующую лабораторию
   upkeep(n){ return this.power(n)*(this.N[n].tech.log?.0036:.006) },
   getRel(a,b){ return this.rel[pairKey(a,b)]||0 },
   addRel(a,b,v){ const k=pairKey(a,b); this.rel[k]=Math.max(-100,Math.min(100,(this.rel[k]||0)+v)) },
@@ -334,6 +838,7 @@ const game = {
     const A=this.N[a],D=this.N[d];
     if(!A.alive||!D.alive||a===d||this.warBetween(a,d)) return false;
     const k=pairKey(a,d);
+    if(this.truce[k]>this.day||!this.reachable(a,d)) return false;
     if(this.pact[k]>this.day||this.ally[k]) { // вероломство
       this.ids.forEach(o=>{ if(o!==a&&this.N[o].alive) this.addRel(a,o,-15) });
       delete this.pact[k]; delete this.ally[k];
@@ -341,24 +846,24 @@ const game = {
     this.addRel(a,d,-80);
     const w={a,d,aa:[],da:[],p:0,start:this.day,tA:null,tD:null};
     this.wars.push(w);
-    this.say(`🔥 ${this.tag(a)} объявляет войну: ${this.tag(d)}`,d,'war');
+    this.say('n_war',['@'+a,'@'+d]);
     this.allies(d).forEach(o=>{
       if(o===a||this.ally[pairKey(o,a)]||this.side(w,o)) return;
       if(o===this.player){ this.askJoin(w,d,a); return; }
-      w.da.push(o); this.say(`🤝 ${this.tag(o)} вступает в войну за ${this.tag(d)}`,o,'war');
+      w.da.push(o); this.say('n_join',['@'+o,'@'+d],this.side(w,this.player));
     });
     if(d===this.player){
-      SFX.siren(); this.flyTo(a);
-      this.modal({color:'var(--red)',title:'🚨 НАПАДЕНИЕ!',
-        html:`<p>${this.tag(a)} объявляет вам войну!</p><p>Враг <b style="color:var(--red)">${fmt(this.power(a))}</b> ⚔️ <b style="color:var(--green)">${fmt(this.power(d))}</b> Вы</p><p class="note">Игра на паузе. Наберите армию, предложите мир или примите бой.</p>`,
-        buttons:[{t:'⚔️ Принять бой',c:'war',f:()=>{this.select(a);this.setSpeed(1)}},{t:'🪖 Сначала подготовиться',f:()=>{this.select(d);this.tab='army';this.render()}}]});
+      this.setSpeed(0); SFX.siren(); this.flyTo(A.cap);
+      this.modal({color:'var(--red)',title:L('attack'),
+        html:L('attack_h',this.tag(a),fmt(this.power(a)),fmt(this.power(d))),
+        buttons:[{t:L('fight'),c:'war',f:()=>{this.select(this.N[a].cap);this.setSpeed(1)}},{t:L('prepare'),f:()=>{this.setSpeed(0);this.tab='army';this.select(this.N[d].cap)}}]});
     }
     return true;
   },
   askJoin(w,friend,enemy){
-    this.modal({title:'🤝 Союзник просит помощи',html:`<p>${this.tag(enemy)} напал на вашего союзника ${this.tag(friend)}.</p>`,
-      buttons:[{t:'Вступить в войну',c:'war',f:()=>{ if(this.wars.includes(w)&&!this.side(w,this.player)){w.da.push(this.player);this.addRel(this.player,friend,20);SFX.siren()} }},
-               {t:'Бросить союзника',f:()=>{delete this.ally[pairKey(this.player,friend)];this.addRel(this.player,friend,-50)}}]});
+    this.modal({title:L('help'),html:L('help_h',this.tag(enemy),this.tag(friend)),
+      buttons:[{t:L('join'),c:'war',f:()=>{ if(this.wars.includes(w)&&!this.side(w,this.player)){w.da.push(this.player);this.addRel(this.player,friend,20);SFX.siren()} }},
+               {t:L('abandon'),f:()=>{delete this.ally[pairKey(this.player,friend)];this.addRel(this.player,friend,-50)}}]});
   },
   makePeace(w,payer,taker,share){
     const i=this.wars.indexOf(w); if(i<0) return;
@@ -366,80 +871,97 @@ const game = {
     let sum=0;
     if(share){ sum=Math.floor(this.N[payer].gold*share); this.N[payer].gold-=sum; this.N[taker].gold+=sum; }
     [w.a,...w.aa].forEach(x=>[w.d,...w.da].forEach(y=>{this.truce[pairKey(x,y)]=this.day+180}));
-    this.say(`🕊️ Мир: ${this.tag(w.a)} и ${this.tag(w.d)}${sum?` · репарации ${fmt(sum)} 🪙`:''}`,w.d,'peace');
-    if(this.side(w,this.player)) SFX.peace();
+    this.say(sum?'n_paid':'n_peace',['@'+w.a,'@'+w.d,fmt(sum)],this.side(w,this.player));
+    if(this.side(w,this.player)){ SFX.peace(); this.warReport(w); }
   },
   offerPeace(enemy,kind){
     const me=this.player, w=this.warBetween(me,enemy); if(!w) return;
     if(w.a!==me&&w.d!==me){ // выход союзника из чужой войны
-      w.aa=w.aa.filter(x=>x!==me); w.da=w.da.filter(x=>x!==me); this.toast('Вы вышли из войны'); return;
+      this.warReport(w); w.aa=w.aa.filter(x=>x!==me); w.da=w.da.filter(x=>x!==me); this.toast(L('left')); return;
     }
-    if(w.a!==enemy&&w.d!==enemy) return this.toast('Переговоры ведутся только с лидером коалиции');
+    if(w.a!==enemy&&w.d!==enemy) return this.toast(L('leader'));
     const ratio=(this.power(me)+1)/(this.power(enemy)+1), front=(w.a===me?w.p:-w.p), long=this.day-w.start;
     const ok = kind==='white' ? (ratio>.75||long>150) && long>15
              : kind==='demand' ? ratio*(1+front/150)>2
              : ratio<4 && long>5;
-    if(!ok){ SFX.error(); return this.toast('✋ Противник отклоняет предложение'); }
+    if(!ok){ SFX.error(); return this.toast(L('reject')); }
     if(kind==='white') this.makePeace(w);
     else if(kind==='demand') this.makePeace(w,enemy,me,.5);
     else this.makePeace(w,me,enemy,.4);
-    this.toast('🕊️ Мир подписан. Перемирие 180 дней');
+    this.toast(L('signed'));
   },
   diplomacy(act,o){
     const me=this.player,k=pairKey(me,o),r=this.getRel(me,o),P=this.N[me];
-    if(act==='gift'){ if(P.gold<300) return; P.gold-=300; this.N[o].gold+=300; this.addRel(me,o,15); this.toast('🎁 Отношения +15'); }
-    if(act==='pact'){ if(r<0) return this.no(); this.pact[k]=this.day+360; this.addRel(me,o,10); this.say(`📜 Пакт о ненападении: ${this.tag(me)} и ${this.tag(o)}`,o,'peace'); SFX.peace(); }
-    if(act==='ally'){ if(r<40||this.allies(me).length>=4) return this.no(); this.ally[k]=1; this.addRel(me,o,20); this.say(`🤝 Альянс: ${this.tag(me)} и ${this.tag(o)}`,o,'peace'); SFX.peace(); }
-    if(act==='unally'){ delete this.ally[k]; this.addRel(me,o,-30); this.say(`💔 Альянс расторгнут: ${this.tag(o)}`,o); }
+    if(act==='gift'){ if(P.gold<300) return; P.gold-=300; this.N[o].gold+=300; this.addRel(me,o,15); this.qAdd('gift'); this.toast(L('gifted')); }
+    if(act==='pact'){ if(r<0||this.ally[k]||this.pact[k]>this.day) return this.no(); this.pact[k]=this.day+360; this.addRel(me,o,10); this.say('n_pact',['@'+me,'@'+o]); this.qAdd('pact'); SFX.peace(); }
+    if(act==='ally'){ if(this.ally[k]||r<40||this.allies(me).length>=4) return this.no(); this.ally[k]=1; this.addRel(me,o,20); this.say('n_ally',['@'+me,'@'+o]); this.qAdd('ally'); SFX.peace(); }
+    if(act==='unally'){ delete this.ally[k]; this.addRel(me,o,-30); this.say('n_unally',['@'+o],true); }
     if(act==='call'){
       const w=this.wars.find(x=>(x.a===me||x.d===me)&&!this.side(x,o)); if(!w||r<40) return this.no();
       const enemy=w.a===me?w.d:w.a; if(this.ally[pairKey(o,enemy)]) return this.no();
-      (w.a===me?w.aa:w.da).push(o); this.say(`🤝 ${this.tag(o)} присоединяется к вашей войне`,o,'war');
+      (w.a===me?w.aa:w.da).push(o); this.say('n_call',['@'+o],true);
     }
   },
-  no(){ SFX.error(); this.toast('✋ Отказ: улучшите отношения'); },
+  no(){ SFX.error(); this.toast(L('refuse')); },
 
   /* ---------- ядерный удар ---------- */
   nuke(from,to){
     const A=this.N[from]; if(A.nuk<1||this.day<A.nukeDay||!this.N[to].alive) return false;
     A.nuk--; A.nukeDay=this.day+20;
     const s=this.T[A.cap], e=this.T[this.N[to].cap];
-    SFX.launch();
-    this.say(`☢️ ${this.tag(from)} запускает ракету по ${this.tag(to)}!`,to,'nuke');
+    const involved=from===this.player||to===this.player;
+    if(involved) SFX.launch();
+    this.say('n_nuke',['@'+from,'@'+to]);
     const blocked=this.N[to].tech.abm && Math.random()<.6;
+    const before=[this.power(to),this.N[to].fac,this.N[to].gold];
     // урон считается сразу, анимация только показывает его (сохранение не теряет удар)
     if(!blocked){
-      const D=this.N[to]; D.inf*=.65; D.arm*=.65; D.air*=.7; D.fac=Math.floor(D.fac*.7); e.unrest=1;
-      const w=this.warBetween(from,to); if(w) w.p=Math.max(-95,Math.min(95,w.p+this.side(w,from)*25));
+      const D=this.N[to]; D.inf*=.45; D.arm*=.45; D.air*=.45; D.fac=Math.floor(D.fac*.6); D.gold*=.6; D.nukedUntil=this.day+60; e.unrest=1;
+      const w=this.warBetween(from,to); if(w) this.addLoss(w,to,before[0]-this.power(to)); if(w) w.p=Math.max(-95,Math.min(95,w.p+this.side(w,from)*35));
     }
     this.ids.forEach(o=>{ if(o!==from&&o!==to&&this.N[o].alive) this.addRel(from,o,-20) });
+    const after=[this.power(to),this.N[to].fac,this.N[to].gold];
+    const report=()=>{ if(from!==this.player&&to!==this.player) return;
+      this.modal({color:'var(--purple)',title:L(blocked?'blocked':'nuke_rep'),
+        html:`<p>${this.tag(to)}</p>`+(blocked?'':`<p>⚔️ ${fmt(before[0])} → ${fmt(after[0])}<br>🏭 ${before[1]} → ${after[1]}<br>🪙 ${fmt(before[2])} → ${fmt(after[2])}</p><p class="note">${L('nuke_after')}</p>`),
+        buttons:[{t:L('close')}]}); };
     this.fx.push({type:'missile',x1:s.x,y1:s.y,x2:e.x,y2:e.y,t:0,dur:1.8,done:()=>{
-      if(blocked){ this.burst(e.x,e.y,'#38bdf8',30); this.toast('🛰️ Ракета перехвачена!'); SFX.capture(); return; }
+      if(blocked){
+        this.burst(e.x,e.y,'#38bdf8',30);
+        if(involved){ this.toast(L('blocked')); SFX.capture(); report(); }
+        return;
+      }
       this.fx.push({type:'blast',x:e.x,y:e.y,t:0,dur:2.4});
-      this.burst(e.x,e.y,'#fbbf24',60); this.shake=18; SFX.boom();
+      this.burst(e.x,e.y,'#fbbf24',60); this.shake=18; if(involved){ SFX.boom(); report(); }
     }});
     // ответный удар
-    if(this.N[to].nuk>0 && this.day>=this.N[to].nukeDay) setTimeout(()=>{ if(this.warBetween(from,to)) this.nuke(to,from) },2200);
+    const war=this.warBetween(from,to);
+    if(war&&this.N[to].nuk>0&&this.day>=this.N[to].nukeDay){
+      setTimeout(()=>{
+        if(this.wars.includes(war)&&this.N[to].alive&&this.side(war,to)*this.side(war,from)===-1){
+          if(this.nuke(to,from)) this.save();
+        }
+      },2200);
+    }
     return true;
   },
 
   /* ---------- игровой день ---------- */
   tick(){
-    this.day++;
-    this.ids.forEach(id=>{ const t=this.T[id]; if(t.unrest>0) t.unrest=Math.max(0,t.unrest-.005) });
+this.day++;
+if(this.player&&!this.modalOpen&&this.N[this.player].alive){ if(!this.dueChain()&&this.day%75===0) this.dilemma(); }
+this.ids.forEach(id=>{ const t=this.T[id]; if(t.unrest>0) t.unrest=Math.max(0,t.unrest-.005) });
     const alive=this.ids.filter(id=>this.N[id].alive);
-    alive.forEach(id=>{
-      const n=this.N[id];
-      n.gold+=this.income(id)-this.upkeep(id); n.sci+=this.sciIncome(id);
-      if(n.gold<0){ n.gold=0; n.inf*=.995; n.arm*=.995; n.air*=.995; }
-    });
+    this.collectDailyIncome(alive);
     if(this.day%10===0){
       for(const k in this.rel){ if(!this.ally[k]) this.rel[k]*=.985 }
     }
     this.wars.slice().forEach(w=>this.battle(w));
     alive.forEach((id,i)=>{ if(id!==this.player&&this.N[id].alive&&(this.day+i)%12===0) this.ai(id) });
+    this.revoltTick(); this.coalTick();
+    const questsChanged=this.qUpdate();
     this.checkEnd();
-    if(this.day%10===0) this.save();
+    if(questsChanged||this.pendingEvent||this.day%10===0) this.save();
   },
 
   battle(w){
@@ -451,7 +973,7 @@ const game = {
     // потери пропорциональны силе противника
     const hit=(lead,helpers,dmg,total)=>[lead,...helpers].forEach((n,i)=>{
       const share=eff(n)*(i?.5:1)/(total||1), p=this.power(n); if(p<=0) return;
-      const m=Math.max(0,1-dmg*share/p); const x=this.N[n]; x.inf*=m; x.arm*=m; x.air*=m;
+      const m=Math.max(0,1-dmg*share/p); const x=this.N[n]; this.addLoss(w,n,p*(1-m)); x.inf*=m; x.arm*=m; x.air*=m;
     });
     hit(w.a,w.aa,D*.007,A); hit(w.d,w.da,A*.007,D);
 
@@ -461,12 +983,20 @@ const game = {
     const tgt=this.T[w.p>=0?w.tA:w.tD]; if(!tgt) return this.makePeace(w);
     let v=(ratio-.5)*18+rnd(-1.2,1.2);
     if(this.N[v>0?w.a:w.d].tech.blitz) v*=1.4;
+      const adv=v>0?A/Math.max(1,D):D/Math.max(1,A); if(adv>3) v*=Math.min(3,adv/2); // разгром: слабый фронт рушится
     if(atk>0) v/=.8+tgt.size*1.4;
     w.p=Math.max(-100,Math.min(100,w.p+v));
     if(Math.abs(w.p)>=100){
       const win=w.p>0?w.a:w.d, lose=w.p>0?w.d:w.a, land=w.p>0?w.tA:w.tD;
-      w.p=0; this.capture(win,lose,land);
+      w.p=0; this.capture(win,lose,land,w);
     } else if(this.day-w.start>360 && w.a!==this.player && w.d!==this.player) this.makePeace(w);
+  },
+
+  // сила стороны так, как её считает battle(): лидер + половина силы союзников, армия делится между войнами
+  sideForce(w,sign){
+    const eff=n=>this.power(n)/Math.max(1,this.warsOf(n).length);
+    const [lead,help]=sign>0?[w.a,w.aa]:[w.d,w.da];
+    return eff(lead)+help.reduce((t,n)=>t+eff(n)*.5,0);
   },
 
   pickTargets(w){
@@ -480,42 +1010,43 @@ const game = {
     if(!w.tD||this.T[w.tD].owner!==w.a) w.tD=pick(w.d,w.a);
   },
 
-  capture(win,lose,land){
-    const t=this.T[land], L=this.N[lose], W=this.N[win];
-    t.owner=win; t.unrest=1;
+  capture(win,lose,land,w){
+    const t=this.T[land], loser=this.N[lose], W=this.N[win];
+    if(!t||t.owner!==lose) return;
+    t.owner=win; this.mapVersion++; this.borderMeshes=null; t.unrest=1; t.rv=0;
+    if(w){ this.warStat(w).got.push([land,this.side(w,win)]); this.addLoss(w,lose,this.power(lose)*(this.lands(lose).length?.15:1)); }
     this.burst(t.x,t.y,this.color(win),45); this.fx.push({type:'ring',x:t.x,y:t.y,t:0,dur:1.2});
     const mine=win===this.player||lose===this.player;
     if(mine) SFX.capture();
     const rest=this.lands(lose);
+    if(win===this.player){ this.qAdd('capture'); if(!rest.length){ this.qAdd('defeat'); if(loser.tech.nuke) this.achCount('nukefall'); } }
     if(rest.length){
-      if(L.cap===land){ const loot=Math.floor(L.gold*.3); L.gold-=loot; W.gold+=loot; L.cap=rest.sort((a,b)=>this.T[b].inc-this.T[a].inc)[0]; }
-      this.say(`🚩 ${this.tag(win)} захватывает: ${flag(t.iso)}${t.ru}`,land,'war');
-      if(mine) this.toast(win===this.player?`🚩 ${t.ru} — ваша!`:`⚠️ Потеряна территория: ${t.ru}`);
+      loser.inf*=.85; loser.arm*=.85; loser.air*=.85; // вместе с землёй теряется часть армии
+      if(loser.cap===land){ const loot=Math.floor(loser.gold*.3); loser.gold-=loot; W.gold+=loot; loser.cap=rest.sort((a,b)=>this.T[b].inc-this.T[a].inc)[0]; }
+      if(mine) this.toast(L(win===this.player?'yours':'lost',t.name));
       return;
     }
     // полная капитуляция
-    const loot=Math.floor(L.gold*.6); W.gold+=loot; W.sci+=L.sci*.3; L.gold=0; L.inf=L.arm=L.air=L.nuk=0; L.alive=false;
+    const loot=Math.floor(loser.gold*.6); W.gold+=loot; W.sci+=loser.sci*.3; loser.gold=0; loser.inf=loser.arm=loser.air=loser.nuk=0; loser.alive=false;
+    const ended=this.wars.filter(x=>x.a===lose||x.d===lose);
     this.wars=this.wars.filter(w=>w.a!==lose&&w.d!==lose);
     this.wars.forEach(w=>{w.aa=w.aa.filter(x=>x!==lose);w.da=w.da.filter(x=>x!==lose)});
     for(const k in this.ally) if(k.split('|').includes(lose)) delete this.ally[k];
-    this.say(`🏳️ ${this.tag(lose)} капитулирует перед: ${this.tag(win)}`,land,'war');
+    this.say('n_cap',['@'+lose,'@'+win],ended.some(x=>this.side(x,this.player)));
+    const reports=()=>ended.forEach(x=>this.warReport(x));
     if(win===this.player){
       SFX.victory();
-      this.modal({color:'var(--green)',title:'🏆 ПОБЕДА!',html:`<p>${this.tag(lose)} капитулирует!</p><p>Трофеи: <b style="color:var(--gold)">${fmt(loot)} 🪙</b></p>`,buttons:[{t:'Продолжить',c:'good'}]});
+      this.modal({color:'var(--green)',title:L('victory'),html:L('victory_h',this.tag(lose),fmt(loot)),buttons:[{t:L('cont'),c:'good'}]});
     }
+    reports();
   },
 
   checkEnd(){
     if(!this.player||this.over) return;
-    const own=this.lands(this.player).length, need=Math.ceil(this.ids.length*GOAL);
+    const own=this.lands(this.player).length;
     if(own===0){
       this.over=true; this.setSpeed(0); this.wipe();
-      this.modal({color:'var(--red)',title:'💥 ПОРАЖЕНИЕ',html:`<p>Ваша держава пала на ${this.day}-й день.</p>`,buttons:[{t:'🔄 Новая игра',c:'gold',f:()=>this.restart()}]});
-    } else if(own>=need&&!this.won){
-      this.won=true; this.setSpeed(0); SFX.victory();
-      for(let i=0;i<14;i++) setTimeout(()=>{const t=this.T[this.lands(this.player)[i*3%own]]; if(t) this.burst(t.x,t.y,`hsl(${i*47},90%,60%)`,40)},i*220);
-      this.modal({color:'var(--gold)',title:'👑 МИРОВОЕ ГОСПОДСТВО',html:`<p>${this.tag(this.player)} правит миром!</p><p>Территорий: <b>${own}</b><br>Дней правления: <b>${this.day}</b><br>Сложность: <b>${DIFF[this.diff].n}</b></p>`,
-        buttons:[{t:'Играть дальше',c:'good'},{t:'🔄 Новая игра',f:()=>this.restart()}]});
+      this.modal({color:'var(--red)',title:L('defeat'),html:L('defeat_h',this.day),buttons:[{t:L('newgame'),c:'gold',f:()=>this.restart()}]});
     }
   },
 
@@ -523,18 +1054,22 @@ const game = {
   ai(id){
     const n=this.N[id], D=DIFF[this.diff], wars=this.warsOf(id), atWar=wars.length>0;
     // экономика
-    let budget=n.gold*(atWar?.9:.5);
+    const crushed=wars.some(w=>this.power(this.side(w,id)>0?w.d:w.a)>this.power(id)*3);
+    const noBuy=crushed||this.day<(n.nukedUntil||0);
+    let budget=n.gold*(atWar?.6:.5);
     const facCost=this.facCost(id);
-    if(!atWar&&budget>facCost&&n.fac<25&&Math.random()<.5){ n.gold-=facCost; budget-=facCost; n.fac++; }
-    if(this.upkeep(id)<this.income(id)*(atWar?.8:.45)){
+    if(!atWar&&budget>facCost&&n.fac<15&&Math.random()<.5){ n.gold-=facCost; budget-=facCost; n.fac++; }
+    if(!noBuy&&this.upkeep(id)<this.income(id)*(atWar?.6:.45)){
       const u=Math.random(); const key=u<.4?'inf':u<.75?'arm':'air';
       // не закупаемся сверх того, что экономика способна содержать
-      const room=(this.income(id)*(atWar?.8:.45)-this.upkeep(id))/.006/UNITS[key].p;
+      const room=(this.income(id)*(atWar?.6:.45)-this.upkeep(id))/.006/UNITS[key].p;
       const q=Math.floor(Math.min(budget*.7/UNITS[key].c,room+1));
       if(q>0){ n[key]+=q; n.gold-=q*UNITS[key].c; }
     }
     const avail=Object.keys(TECHS).filter(k=>!n.tech[k]&&k!=='nuke'&&k!=='reach'&&(!TECHS[k].req||n.tech[TECHS[k].req]));
     if(avail.length){ const k=avail[Math.floor(Math.random()*avail.length)]; if(n.sci>=TECHS[k].c){ n.sci-=TECHS[k].c; n.tech[k]=1; } }
+    // восстановление арсенала
+    if(n.tech.nuke&&n.nuk<3&&n.gold>NUKE_COST*2&&Math.random()<.05*D.aggr){ n.gold-=NUKE_COST; n.nuk++; }
     // дипломатия
     const neigh=[...new Set(this.lands(id).flatMap(l=>this.T[l].adj.map(j=>this.T[j].owner)))].filter(o=>o!==id);
     if(Math.random()<.12&&neigh.length){
@@ -542,19 +1077,20 @@ const game = {
       if(!this.warBetween(id,o)){
         this.addRel(id,o,rnd(-8,14)*(1.2-n.aggr*.5));
         if(o!==this.player&&this.getRel(id,o)>40&&!this.ally[k]&&this.allies(id).length<2&&this.allies(o).length<3){
-          this.ally[k]=1; this.say(`🤝 Альянс: ${this.tag(id)} и ${this.tag(o)}`,o,'peace');
+          this.ally[k]=1; this.say('n_ally',['@'+id,'@'+o]);
         }
         if(o===this.player&&this.getRel(id,o)>30&&!this.ally[k]&&!(this.pact[k]>this.day)&&Math.random()<.3){
-          this.modal({title:'📜 Дипломатическое предложение',html:`<p>${this.tag(id)} предлагает пакт о ненападении на год.</p>`,
-            buttons:[{t:'Подписать',c:'good',f:()=>{this.pact[k]=this.day+360;this.addRel(id,o,10)}},{t:'Отклонить',f:()=>this.addRel(id,o,-10)}]});
+          this.modal({title:L('offer'),html:L('offer_h',this.tag(id)),
+            buttons:[{t:L('sign'),c:'good',f:()=>{this.pact[k]=this.day+360;this.addRel(id,o,10);this.qAdd('pact')}},{t:L('decline'),f:()=>this.addRel(id,o,-10)}]});
         }
       }
     }
     // мир с игроком, если проигрывает
     const pw=this.player&&wars.find(w=>(w.a===id&&w.d===this.player)||(w.d===id&&w.a===this.player));
-    if(pw&&this.day-pw.start>40&&this.power(id)<this.power(this.player)*.5&&Math.random()<.2&&n.gold>100){
-      this.modal({color:'var(--green)',title:'🕊️ Враг просит мира',html:`<p>${this.tag(id)} предлагает репарации <b>${fmt(n.gold*.4)} 🪙</b></p>`,
-        buttons:[{t:'Принять мир',c:'good',f:()=>this.makePeace(pw,id,this.player,.4)},{t:'Продолжать войну',c:'war'}]});
+    if(pw&&this.day-pw.start>40&&!(this.day-pw.asked<90)&&this.power(id)<this.power(this.player)*.5&&Math.random()<.2&&n.gold>100){
+      pw.asked=this.day;
+      this.modal({color:'var(--green)',title:L('sue'),html:L('sue_h',this.tag(id),fmt(n.gold*.4)),
+        buttons:[{t:L('accept'),c:'good',f:()=>this.makePeace(pw,id,this.player,.4)},{t:L('keep'),c:'war'}]});
     }
     // отчаяние: ядерное оружие
     if(atWar&&n.nuk>0&&Math.random()<.04*D.aggr){
@@ -574,6 +1110,122 @@ const game = {
     if(targets.length) this.declareWar(id,targets.sort((a,b)=>this.power(a)-this.power(b))[0]);
   },
 
+  /* ---------- достижения (общие для всех партий) ---------- */
+  achData(){
+    if(!this.achStore){
+      let d={}; try{ d=JSON.parse(localStorage.getItem(ACH_KEY))||{} }catch(e){}
+      this.achStore={got:d.got||{}, n:d.n||{}};
+    }
+    return this.achStore;
+  },
+  achSave(){ try{localStorage.setItem(ACH_KEY,JSON.stringify(this.achStore))}catch(e){} },
+  achCount(k,n=1){ const d=this.achData(); d.n[k]=(d.n[k]||0)+n; this.achSave(); this.achCheck() },
+  achValue(k){
+    const d=this.achData(), c=x=>d.n[x]||0, me=this.player, P=me&&this.N[me];
+    if(k==='land1') return c('capture');
+    if(k==='surr') return c('defeat');
+    if(k==='nukefall') return c('nukefall');
+    if(k==='allies3') return c('ally');
+    if(k==='quest1'||k==='quest15') return c('claim');
+    if(!P||!P.alive) return 0;
+    if(k.startsWith('lands')) return this.lands(me).length;
+    if(k==='rich') return P.gold;
+    if(k==='army') return this.power(me);
+    if(k==='fac10') return P.fac;
+    if(k==='lab10') return P.lab;
+    if(k==='techs') return Object.keys(TECHS).filter(x=>P.tech[x]).length;
+    if(k==='year') return this.day;
+    return 0;
+  },
+  achCheck(){
+    const d=this.achData();
+    ACH.forEach(([k,icon,goal])=>{
+      if(d.got[k]||this.achValue(k)<goal) return;
+      d.got[k]=1; this.achSave(); this.toast(L('ach_new',L('a_'+k))); SFX.peace();
+    });
+  },
+  achievements(){
+    this.achCheck();
+    const d=this.achData();
+    const list=ACH.map(([k,icon,goal])=>{
+      const got=d.got[k], v=Math.min(goal,Math.floor(this.achValue(k)));
+      return `<div class="ach ${got?'got':''}"><i>${icon}</i><span><b>${L('a_'+k)}</b><small>${L('a_'+k+'_d')}${got?' · ✅':goal>1?` · ${fmt(v)} / ${fmt(goal)}`:''}</small></span></div>`;
+    }).join('');
+    this.modal({title:`${L('ach')} ${ACH.filter(a=>d.got[a[0]]).length}/${ACH.length}`,
+      html:`<div style="max-height:60vh;overflow-y:auto;touch-action:pan-y">${list}</div>`,buttons:[{t:L('close')}]});
+  },
+  toggleSound(){ SFX.muted=!SFX.muted; try{localStorage.setItem('gsrt_mute',SFX.muted?'1':'0')}catch(e){} SFX.click() },
+
+  /* ---------- задания ---------- */
+  qTier(){ const me=this.player, p=this.power(me); let t=p>=3500?3:p>=1200?2:p>=400?1:0; if(this.N[me].tech.nuke) t=Math.max(t,2); return t },
+  qOthers(){ return this.ids.filter(o=>o!==this.player&&this.N[o].alive) },
+  qCan(k){
+    const me=this.player, P=this.N[me];
+    if(k==='tech') return Object.keys(TECHS).some(x=>!P.tech[x]&&(!TECHS[x].req||P.tech[TECHS[x].req])&&(x!=='nuke'||this.qTier()>=2)&&TECHS[x].c<=P.sci+this.sciIncome(me)*200);
+    if(k==='pact') return this.qOthers().some(o=>{const p=pairKey(me,o); return !this.ally[p]&&!(this.pact[p]>this.day)&&!this.warBetween(me,o)&&this.getRel(me,o)>=0});
+    if(k==='ally') return this.allies(me).length<4&&this.qOthers().some(o=>!this.ally[pairKey(me,o)]&&!this.warBetween(me,o)&&this.getRel(me,o)>=15);
+    if(k==='suppress') return this.lands(me).some(id=>this.T[id].rv);
+    return true;
+  },
+  qMake(){
+    const me=this.player, P=this.N[me], tier=this.qTier(), inc=Math.max(20,this.income(me)), pow=this.power(me);
+    const budget=Math.max(250,inc*8), round=(v,m)=>Math.max(m,Math.round(v/m)*m);
+    const goals={ inf:round(budget/8,5), arm:round(budget/30,1), gift:[1,1,2,3][tier], gold:round(P.gold+inc*12,100), power:round(Math.min(pow*.12,inc*1.6),10) };
+    if(tier>=1) goals.air=round(budget/70,1);
+    for(const [k,cost,base,mul] of [['fac',250,P.fac,1.12],['lab',200,P.lab,1.15]]){
+      let n=[1,2,2,3][tier]; const sum=m=>{let s=0; for(let i=0;i<m;i++) s+=cost*Math.pow(mul,base+i); return s};
+      while(n&&sum(n)>inc*100) n--; if(n) goals[k]=n;
+    }
+    for(const k of ['tech','pact','ally','suppress']) if(this.qCan(k)) goals[k]=1;
+    const near=this.qOthers().filter(o=>!this.ally[pairKey(me,o)]&&this.reachable(me,o));
+    if(near.some(o=>this.power(o)<pow*(tier?1.1:.7))) goals.capture=[1,1,2,3][tier];
+    if(tier>=2&&near.some(o=>this.power(o)<pow*.5&&this.lands(o).length<=3)) goals.defeat=1;
+    if(tier>=2&&P.tech.nuke) goals.warhead=tier>=3?2:1;
+    const busy=this.quests.filter(x=>x&&x.k).map(x=>x.k);
+    let pool=Object.keys(goals).filter(k=>!busy.includes(k)&&!this.qHist.includes(k));
+    if(!pool.length) pool=Object.keys(goals).filter(k=>!busy.includes(k));
+    const k=pool[Math.floor(Math.random()*pool.length)];
+    this.qHist.push(k); if(this.qHist.length>5) this.qHist.shift();
+    const mult={capture:1.6,defeat:2.5,ally:1.3,tech:1.2,warhead:1.5,suppress:1.2}[k]||1;
+    return {k, goal:goals[k], p:0, base:k==='power'?pow:0,
+      g:round(Math.max(150,inc*8)*mult*rnd(.85,1.15),10), s:round(Math.max(20,this.sciIncome(me)*8)*mult*rnd(.85,1.15),5)};
+  },
+  qUpdate(){
+    if(!this.player||this.over) return false;
+    let changed=false;
+    for(let i=0;i<3;i++){
+      let q=this.quests[i];
+      if(!q||(q.wait&&Date.now()>=q.wait)){ this.quests[i]=null; q=this.quests[i]=this.qMake(); changed=true; }
+      if(q.wait||q.done) continue;
+      if(q.k==='gold') q.p=this.N[this.player].gold;
+      if(q.k==='power') q.p=Math.max(0,this.power(this.player)-q.base);
+      if(q.p>=q.goal){ q.done=true; changed=true; }
+      else if(!this.qCan(q.k)){ this.quests[i]=null; this.quests[i]=this.qMake(); changed=true; }
+    }
+    $('questBtn').classList.toggle('ready',this.quests.some(q=>q.done&&!q.wait));
+    return changed;
+  },
+  qAdd(k,n=1){
+    if(['capture','defeat','ally'].includes(k)) this.achCount(k,n);
+    this.quests.forEach(q=>{ if(q.k===k&&!q.wait&&!q.done) q.p+=n; });
+  },
+  claimQuest(i){
+    const q=this.quests[i]; if(!q||!q.done||q.wait) return;
+    const P=this.N[this.player]; P.gold+=q.g; P.sci+=q.s;
+    this.quests[i]={wait:Date.now()+12*3600e3}; this.achCount('claim');
+    SFX.buy(); this.sparkAt(P.cap);
+  },
+  questsHtml(){
+    return this.quests.map((q,i)=>{
+      if(q.wait){ const s=Math.max(0,Math.ceil((q.wait-Date.now())/1000)), d=v=>String(v).padStart(2,'0');
+        return `<div class="quest">${L('q_next',`<b>${d(s/3600|0)}:${d((s/60|0)%60)}:${d(s%60)}</b>`)}</div>`; }
+      const reward=`${fmt(q.g)} 🪙 · ${fmt(q.s)} 🔬`, p=q.done?q.goal:Math.min(q.goal,Math.floor(q.p));
+      return `<div class="quest"><b>${L('q_'+q.k,fmt(q.goal))}</b>`+(q.done
+        ?`<button class="act good" data-a="claim" data-arg="${i}">${L('q_claim',reward)}</button>`
+        :`<div class="bar"><i style="width:${Math.round(100*p/q.goal)}%"></i></div><small>${fmt(p)} / ${fmt(q.goal)} · ${L('q_reward',reward)}</small>`)+`</div>`;
+    }).join('');
+  },
+
   /* ---------- действия игрока ---------- */
   facCost(n){ return Math.floor(250*Math.pow(1.12,this.N[n].fac)) },
   labCost(n){ return Math.floor(200*Math.pow(1.15,this.N[n].lab)) },
@@ -583,26 +1235,27 @@ const game = {
     if(a==='qty'){ this.qty=+arg; return SFX.click(); }
     if(!P||!P.alive||this.over) return;
     SFX.click();
-    if(a==='unit'){ const u=UNITS[arg], q=this.qty||Math.floor(P.gold/u.c); if(q<1||P.gold<q*u.c) return; P.gold-=q*u.c; P[arg]+=q; SFX.buy(); this.sparkAt(P.cap); }
-    if(a==='fac'){ const c=this.facCost(me); if(P.gold<c) return; P.gold-=c; P.fac++; SFX.buy(); this.sparkAt(P.cap); }
-    if(a==='lab'){ const c=this.labCost(me); if(P.gold<c) return; P.gold-=c; P.lab++; SFX.buy(); this.sparkAt(P.cap); }
-    if(a==='tech'){ const t=TECHS[arg]; if(P.tech[arg]||P.sci<t.c) return; P.sci-=t.c; P.tech[arg]=1; if(arg==='nuke') P.nuk++; SFX.peace(); this.say(`🔬 Изучено: ${t.n}`,P.cap,'peace'); }
-    if(a==='warhead'){ if(P.gold<NUKE_COST||!P.tech.nuke) return; P.gold-=NUKE_COST; P.nuk++; SFX.buy(); }
-    if(a==='war'&&this.truce[pairKey(me,o)]>this.day) return this.toast(`🕊️ Перемирие ещё ${this.truce[pairKey(me,o)]-this.day} дн.`);
-    if(a==='war') this.confirm('🔥 Объявить войну?',`<p>Цель: ${this.tag(o)}</p><p class="note">${this.ally[pairKey(me,o)]||this.pact[pairKey(me,o)]>this.day?'⚠️ Нарушение договора испортит отношения со всем миром!':'Союзники цели могут вступить в войну.'}</p>`,()=>{ if(this.declareWar(me,o)){SFX.siren();this.setSpeed(this.speed||1)} });
-    if(a==='launch') this.confirm('☢️ Ядерный удар?',`<p>Цель: ${this.tag(o)}</p><p class="note">Мир это осудит. Если у противника есть боеголовки, он ответит.</p>`,()=>{ this.nuke(me,o); this.flyTo(this.N[o].cap) });
+    if(a==='claim') this.claimQuest(+arg);
+    if(a==='unit'){ const u=UNITS[arg], q=this.qty||Math.floor(P.gold/u.c); if(q<1||P.gold<q*u.c) return; P.gold-=q*u.c; P[arg]+=q; this.qAdd(arg,q); SFX.buy(); this.sparkAt(P.cap); }
+    if(a==='fac'){ const c=this.facCost(me); if(P.gold<c) return; P.gold-=c; P.fac++; this.qAdd('fac'); SFX.buy(); this.sparkAt(P.cap); }
+    if(a==='lab'){ const c=this.labCost(me); if(P.gold<c) return; P.gold-=c; P.lab++; this.qAdd('lab'); SFX.buy(); this.sparkAt(P.cap); }
+    if(a==='tech'){ const t=TECHS[arg]; if(P.tech[arg]||(t.req&&!P.tech[t.req])||P.sci<t.c) return; P.sci-=t.c; P.tech[arg]=1; if(arg==='nuke') P.nuk++; SFX.peace(); this.say('n_tech',['#'+arg],true); this.qAdd('tech'); }
+    if(a==='warhead'){ if(P.gold<NUKE_COST||!P.tech.nuke) return; P.gold-=NUKE_COST; P.nuk++; this.qAdd('warhead'); SFX.buy(); }
+    if(a==='war'&&this.truce[pairKey(me,o)]>this.day) return this.toast(L('truce_left',this.truce[pairKey(me,o)]-this.day));
+    if(a==='war'&&o!==me&&this.N[o]?.alive&&this.reachable(me,o)) this.confirm(L('war_q'),`<p>${L('target',this.tag(o))}</p>${this.estimateHtml(o)}<p class="note">${L(this.ally[pairKey(me,o)]||this.pact[pairKey(me,o)]>this.day?'betray':'mayjoin')}</p>`,()=>{ if(this.declareWar(me,o)){SFX.siren();this.setSpeed(this.speed||1)} });
+    if(a==='launch') this.confirm(L('nuke_q'),`<p>${L('target',this.tag(o))}</p><p class="note">${L('nuke_w')}</p>`,()=>{ this.nuke(me,o); this.flyTo(this.N[o].cap) });
     if(a==='peace') this.offerPeace(o,arg);
+    if(a==='suppress'&&this.T[this.sel].owner===me&&this.suppress(this.sel)){ this.qAdd('suppress'); SFX.buy(); }
     if(['gift','pact','ally','unally','call'].includes(a)) this.diplomacy(a,o);
-    this.save();
+    this.qUpdate(); this.save();
   },
 
   choose(id){
-    this.player=id; this.sel=id; this.tab='eco';
-    ['hud','modes','news','mine'].forEach(x=>$(x).classList.remove('hidden'));
+    this.player=id; this.sel=id; this.tab='eco'; this.quests=[]; this.qHist=[]; this.qUpdate();
+    ['hud','modes'].forEach(x=>$(x).classList.remove('hidden')); this.setSpeed(0);
     SFX.capture(); this.flyTo(id);
-    this.say(`👑 Вы возглавили: ${this.tag(id)}`,id,'peace');
-    this.modal({title:`${this.tag(id)}`,html:`<p>Цель: захватить <b>${Math.ceil(this.ids.length*GOAL)}</b> территорий.</p><p class="note">Первые месяцы мир спокоен: стройте заводы 🏭, копите армию ⚔️, изучайте технологии 🔬 и ищите союзников 🤝. Нажмите на любую страну, чтобы увидеть действия.</p>`,
-      buttons:[{t:'▶ Начать',c:'gold',f:()=>this.setSpeed(1)}]});
+    this.modal({title:`${this.tag(id)}`,html:L('goal_h'),
+      buttons:[{t:L('start'),c:'gold',f:()=>this.setSpeed(1)}]});
     this.render(); this.save();
   },
 
@@ -610,130 +1263,401 @@ const game = {
   save(){
     if(!this.player||this.over) return;
     try{
-      localStorage.setItem(SAVE_KEY,JSON.stringify({v:2,player:this.player,day:this.day,diff:this.diff,won:this.won,N:this.N,rel:this.rel,pact:this.pact,ally:this.ally,truce:this.truce,wars:this.wars,news:this.news.slice(0,30),
-        T:this.ids.map(id=>[id,this.T[id].owner,this.T[id].unrest])}));
+      localStorage.setItem(SAVE_KEY,JSON.stringify({v:2,player:this.player,day:this.day,diff:this.diff,N:this.N,rel:this.rel,pact:this.pact,ally:this.ally,truce:this.truce,wars:this.wars,quests:this.quests,qHist:this.qHist,coal:this.coal,coalWait:this.coalWait,chain:this.chain,evLog:this.evLog,
+        T:this.ids.map(id=>[id,this.T[id].owner,this.T[id].unrest,this.T[id].rv]),
+        ...(this.pendingEvent?{pendingEvent:this.pendingEvent}:{})}));
     }catch(e){}
   },
   readSave(){ try{ const s=JSON.parse(localStorage.getItem(SAVE_KEY)); return s&&s.v===2&&this.N[s.player]?s:null }catch(e){ return null } },
   wipe(){ try{localStorage.removeItem(SAVE_KEY)}catch(e){} },
   resume(s){
-    for(const k of ['player','day','diff','won','rel','pact','ally','truce','wars','news']) this[k]=s[k];
+    for(const k of ['player','day','diff','rel','pact','ally','truce','wars']) this[k]=s[k];
+    this.quests=s.quests||[]; this.qHist=s.qHist||[];
     Object.assign(this.N,s.N);
-    s.T.forEach(([id,o,u])=>{ if(this.T[id]){this.T[id].owner=o;this.T[id].unrest=u} });
+    s.T.forEach(([id,o,u,rv])=>{ if(this.T[id]){this.T[id].owner=o;this.T[id].unrest=u;this.T[id].rv=rv||0} });
+    this.mapVersion++; this.borderMeshes=null; this.coal=s.coal||null; this.coalWait=s.coalWait||0; this.chain=s.chain||[]; this.evLog=s.evLog||[];
     this.sel=this.N[this.player].cap; this.tab='eco';
-    ['hud','modes','news','mine'].forEach(x=>$(x).classList.remove('hidden'));
-    this.renderNews(); this.render(); this.flyTo(this.sel);
+    ['hud','modes'].forEach(x=>$(x).classList.remove('hidden')); this.setSpeed(0);
+    this.pendingEvent=s.pendingEvent||null;
+    if(this.pendingEvent) this.fireEvent(this.pendingEvent);
+    if(this.qUpdate()) this.save();
+    this.render(); this.flyTo(this.sel);
   },
-  restart(){ $('toast').classList.remove('show'); this.wipe(); this.newWorld(); ['hud','modes','news','mine','sheet'].forEach(x=>$(x).classList.add('hidden')); this.renderNews(); this.startScreen(); },
+  restart(){ $('toast').innerHTML=''; this.wipe(); this.newWorld(); this.showTip(); ['hud','modes','sheet'].forEach(x=>$(x).classList.add('hidden')); this.startScreen(); },
 
   startScreen(){
     const s=this.readSave();
-    const pick=d=>()=>{ this.diff=d; this.toast('👆 Выберите свою страну на карте'); };
+    const pick=d=>()=>{ this.diff=d; this.toast(L('pick')); };
     const buttons=[];
-    if(s) buttons.push({t:`💾 Продолжить: ${this.T[s.player].ru}, день ${s.day}`,c:'gold',f:()=>this.resume(s)});
-    buttons.push({t:'🟢 Новая игра: лёгкий',f:pick('easy')},{t:'🟡 Новая игра: нормальный',f:pick('normal')},{t:'🔴 Новая игра: сложный',f:pick('hard')});
-    this.modal({title:'🌍 GLOBAL STRATEGY',html:'<p class="note">Экономика, дипломатия, войны и ядерный паритет в реальном времени.</p>',buttons});
+    if(s) buttons.push({t:L('resume',this.T[s.player].name,s.day),c:'gold',f:()=>this.resume(s)});
+    buttons.push({t:'🟢 '+L('new_d',L('easy')),f:pick('easy')},{t:'🟡 '+L('new_d',L('normal')),f:pick('normal')},{t:'🔴 '+L('new_d',L('hard')),f:pick('hard')});
+    buttons.push({t:L('donate'),f:()=>this.donate(()=>this.startScreen())});
+    this.modal({title:'🌍 IRON GLOBE',html:`<p class="note">${L('intro')}</p>`,buttons});
   },
 
-  /* ---------- интерфейс ---------- */
-  tag(id){ const t=this.T[id]; return flag(t.iso)+t.ru },
-  color(owner){ return `hsl(${this.T[owner].hue},${owner===this.player?75:38}%,${owner===this.player?45:31}%)` },
-  setSpeed(v){ this.speed=v; this.acc=0; document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('on',+b.dataset.speed===v)) },
-  toast(t){ const e=$('toast'); e.textContent=t; e.classList.add('show'); clearTimeout(this.tt); this.tt=setTimeout(()=>e.classList.remove('show'),2400) },
-  say(html,id,type=''){ this.news.unshift({html,id,type,day:this.day}); if(this.news.length>60) this.news.pop(); this.renderNews() },
-  renderNews(){ $('newsList').innerHTML=this.news.slice(0,innerWidth<768?2:5).map((n,i)=>`<button class="item ${n.type}" data-news="${i}">${n.html}</button>`).join('') },
-  openNews(i){ const n=this.news[i]; if(!n) return; this.select(this.T[n.id].owner===n.id?n.id:n.id); this.flyTo(n.id) },
+/* ---------- дилеммы ---------- */
+dilemma(){
+  const recent=this.evLog.slice(-8);
+  const pool=Object.keys(EVENTS).filter(k=>!EVENTS[k].follow&&!recent.includes(k)&&!this.chain.some(c=>c.from===k));
+  this.fireEvent(pool[Math.floor(Math.random()*pool.length)]);
+},
+dueChain(){
+  const i=this.chain.findIndex(c=>c.day<=this.day); if(i<0) return false;
+  this.fireEvent(this.chain.splice(i,1)[0].id); return true;
+},
+fireEvent(key){
+  const ev=EVENTS[key]; if(!ev) return;
+  if(this.pendingEvent!==key){
+    this.pendingEvent=key;
+    this.evLog.push(key); if(this.evLog.length>12) this.evLog.shift();
+  }
+  const l=LANG==='en'?1:0, P=this.N[this.player];
+  this.modal({title:ev.title[l],color:'var(--gold)',html:`<p>${ev.text[l]}</p>`,buttons:ev.ch.map(c=>{
+    const x=c.fx, gain=['i','a','f','s','fac','lab'].some(k=>x[k]>0);
+    return {t:`<span>${c.n[l]}<small>${this.eventFx(x)}</small></span>`, off:gain&&x.g<0&&P.gold< -x.g,
+      f:()=>{
+        this.applyEvent(x);
+        if(c.next&&Math.random()<(c.next[2]??1)) this.chain.push({id:c.next[0],from:key,day:this.day+c.next[1]});
+        this.pendingEvent=null;
+      }};
+  })});
+},
+eventFx(x){
+  const sg=v=>(v>0?'+':'−')+Math.abs(v);
+  const out=['g','s','i','a','f','fac','lab'].filter(k=>x[k]).map(k=>L('fx_'+k,sg(x[k])));
+  if(x.u) out.push(L(x.u>0?'fx_uup':'fx_udn'));
+  if(x.r) out.push(L(x.r>0?'fx_rup':'fx_rdn'));
+  return out.join(' · ')||L('fx_none');
+},
+applyEvent(x){
+  const me=this.player, P=this.N[me];
+  const add=(k,v)=>{ if(v) P[k]=Math.max(0,P[k]+v) };
+  add('gold',x.g); add('sci',x.s); add('inf',x.i); add('arm',x.a); add('air',x.f); add('fac',x.fac); add('lab',x.lab);
+  if(x.u) this.lands(me).forEach(id=>{ const t=this.T[id]; t.unrest=Math.max(0,Math.min(1,t.unrest+x.u)) });
+  if(x.r) this.ids.forEach(o=>{ if(o!==me&&this.N[o].alive) this.addRel(me,o,x.r) });
+},
 
-  confirm(title,html,yes){ this.modal({title,html,color:'var(--red)',buttons:[{t:'Да, приказываю',c:'war',f:yes},{t:'Отмена'}]}) },
-  modal(m){ this.modalQ.push(m); if(!this.modalOpen) this.nextModal() },
+/* ---------- восстания ---------- */
+suppressCost(id){ return Math.floor(150+this.T[id].inc*4) },
+suppress(id){
+  const t=this.T[id], o=t.owner, x=this.N[o], c=this.suppressCost(id);
+  if(o===id||x.gold<c||(!t.rv&&t.unrest<=.2)) return false;
+  x.gold-=c; x.inf*=.98; t.rv=0; t.unrest=Math.min(t.unrest,.2); return true;
+},
+revoltTick(){
+  this.ids.forEach(id=>{ const t=this.T[id]; if(t.rv&&this.day>=t.rv){ if(this.warBetween(t.owner,id)) t.rv=this.day+30; else this.liberate(id); } });
+  if(this.day%30) return;
+  const held={}; this.ids.forEach(id=>{ const o=this.T[id].owner; if(o!==id) held[o]=(held[o]||0)+1 });
+  this.ids.forEach(id=>{
+    const t=this.T[id], o=t.owner;
+    if(o===id||t.rv||this.N[o].cap===id||this.warBetween(o,id)) return;
+    const over=Math.max(0,held[o]-4);
+    if(t.unrest<=.2&&!over) return;
+    const hard=o===this.player?{easy:.6,normal:1,hard:1.3}[this.diff]:1;
+    if(Math.random()>(t.unrest*.06+Math.min(over,10)*.005)*hard) return;
+    t.rv=this.day+30; t.unrest=1;
+    if(o===this.player){ SFX.error(); this.toast(L('rv_alert',t.name)); }
+    else if(this.N[o].gold>this.suppressCost(id)*2&&Math.random()<.7) this.suppress(id);
+  });
+},
+liberate(id){
+  const t=this.T[id], o=t.owner, n=this.N[id]; t.rv=0;
+  if(o===id||this.N[o].cap===id) return;
+  if(!n.alive){
+    Object.assign(n,{alive:true,gold:200,inf:Math.floor(30+t.size*100),arm:Math.floor(4+t.size*20),air:Math.floor(1+t.size*5),nuk:0});
+  }
+  t.owner=id; this.mapVersion++; this.borderMeshes=null; t.unrest=0; n.cap=id;
+  this.truce[pairKey(o,id)]=this.day+360; this.addRel(o,id,-40);
+  this.say('rv_free',['@'+id,'@'+o]);
+},
+
+/* ---------- коалиция против сильнейшего ---------- */
+coalTick(){
+  if(this.day%30||this.day<DIFF[this.diff].grace) return;
+  const alive=this.ids.filter(id=>this.N[id].alive), me=this.player;
+  const might=id=>this.power(id)*(1+.25*Math.max(0,this.lands(id).length-1)); // сила: армия и территории
+  const top=alive.reduce((a,b)=>might(b)>might(a)?b:a), size=this.lands(top).length;
+  const C=this.coal;
+  if(C){
+    C.m=C.m.filter(m=>this.N[m].alive&&!this.ally[pairKey(m,C.t)]&&(m===me||this.getRel(m,C.t)<=20));
+    if(!this.N[C.t].alive||might(C.t)<might(top)*.8||this.lands(C.t).length<4||!C.m.length){ this.say('co_end',['@'+C.t],C.t===me||C.m.includes(me)); this.coal=null; this.coalWait=this.day+180; return; }
+    return this.coalAttack();
+  }
+  if(size<5||this.day<this.coalWait) return;
+  const m=alive.filter(o=>o!==top&&o!==me&&!this.ally[pairKey(o,top)]&&this.getRel(o,top)<=10)
+    .sort((a,b)=>this.power(b)-this.power(a)).slice(0,5);
+  if(m.length<2) return;
+  this.coal={t:top,m};
+  m.forEach((a,i)=>{ this.addRel(a,top,-30); m.slice(i+1).forEach(b=>{ this.addRel(a,b,20); this.pact[pairKey(a,b)]=Math.max(this.pact[pairKey(a,b)]||0,this.day+360) }) });
+  const names=m.map(x=>this.tag(x)).join(', ');
+  if(top===me) this.modal({title:L('co_form',this.tag(top)),color:'var(--red)',html:L('co_you',names),buttons:[{t:L('cont')}]});
+  else if(me&&!this.ally[pairKey(me,top)]) this.modal({title:L('co_form',this.tag(top)),html:L('co_ask',this.tag(top),names),
+    buttons:[{t:L('co_join'),c:'good',f:()=>this.joinCoal()},{t:L('co_stay')}]});
+},
+joinCoal(){
+  const C=this.coal, me=this.player; if(!C||C.m.includes(me)) return;
+  C.m.forEach(m=>this.addRel(me,m,15)); this.addRel(me,C.t,-30); C.m.push(me);
+},
+coalAttack(){
+  const C=this.coal, me=this.player, t=C.t;
+  if(t===me&&this.day<DIFF[this.diff].grace*1.5) return;
+  if(C.m.some(m=>this.warBetween(m,t))||Math.random()>.35) return;
+  const ready=C.m.filter(m=>m!==me&&!(this.truce[pairKey(m,t)]>this.day));
+  const leads=ready.filter(m=>this.reachable(m,t)).sort((a,b)=>this.power(b)-this.power(a));
+  if(!leads.length||ready.reduce((s,m)=>s+this.power(m),0)<this.power(t)*.8) return;
+  if(!this.declareWar(leads[0],t)) return;
+  const w=this.warBetween(leads[0],t);
+  ready.forEach(m=>{ if(!this.side(w,m)){ w.aa.push(m); this.say('n_join',['@'+m,'@'+leads[0]],this.side(w,me)) } });
+  if(C.m.includes(me)&&!this.side(w,me)) this.modal({title:L('help'),html:L('co_war',this.tag(t)),
+    buttons:[{t:L('join'),c:'war',f:()=>{ if(this.wars.includes(w)&&!this.side(w,me)){ w.aa.push(me); SFX.siren() } }},{t:L('co_stayout')}]});
+},
+
+/* ---------- прогноз и итоги войны ---------- */
+estimateWar(d){
+  const me=this.player, M=this.N[me], E=this.N[d];
+  const share=n=>Math.max(1,this.warsOf(n).length+1);
+  let pa=this.power(me), pd=this.power(d);
+  const wa=share(me), wd=share(d);
+  const help=this.allies(d).filter(o=>o!==me&&!this.ally[pairKey(o,me)]).map(o=>({p:this.power(o),w:share(o)}));
+  const from=this.T[M.cap].center;
+  const theirs=this.lands(d).sort((a,b)=>d3.geoDistance(from,this.T[a].center)-d3.geoDistance(from,this.T[b].center));
+  const res={me:pa,foe:pd,total:pd+help.reduce((s,h)=>s+h.p,0),lands:theirs.length,taken:0,days:0,kind:'long'};
+  let p=0;
+  while(res.days<720){
+    res.days++;
+    const A=pa/wa, parts=[pd/wd,...help.map(h=>h.p/h.w*.5)], D=parts.reduce((s,v)=>s+v,0);
+    if(A+D<=0) break;
+    const fort=(p>=0?E:M).tech.fort?1.3:1;
+    let v=(A/(A+D*(p>=0?1.15*fort:1/(1.15*fort)))-.5)*18;
+    if((v>0?M:E).tech.blitz) v*=1.4;
+    const adv=v>0?A/Math.max(1,D):D/Math.max(1,A); if(adv>3) v*=Math.min(3,adv/2);
+    if((p>=0?A:D)>0) v/=.8+this.T[p>=0?theirs[res.taken]:M.cap].size*1.4;
+    p+=v;
+    pa=Math.max(0,pa-D*.007);
+    if(D>0){ pd=Math.max(0,pd-A*.007*parts[0]/D); help.forEach((h,i)=>h.p=Math.max(0,h.p-A*.007*parts[i+1]/D)); }
+    if(p>=100){ p=0; pd*=.85; if(++res.taken>=theirs.length){ res.kind='win'; break; } }
+    if(p<=-100){ res.kind='lose'; break; }
+  }
+  return res;
+},
+estimateHtml(d){
+  const r=this.estimateWar(d), pct=Math.round(100*r.me/Math.max(1,r.me+r.total));
+  const ratio=(r.me/Math.max(1,r.total)).toFixed(1)+' : 1';
+  const line=r.kind==='win'?L('est_win',r.days,r.lands):r.kind==='lose'?L('est_lose',r.days):L('est_long',r.taken,r.lands);
+  return `<p><b>${L('est_ratio')}: ${ratio}</b></p><div class="bar"><i style="width:${pct}%"></i></div><p class="note">${L('est_sides',fmt(r.me),fmt(r.foe))}${r.total>r.foe?'<br>'+L('est_help',fmt(r.total)):''}</p><p>${line}</p><p class="note">${L('est_note')}</p>`;
+},
+warStat(w){ return w.st||(w.st={loss:{},got:[]}) },
+addLoss(w,n,v){ const s=this.warStat(w); s.loss[n]=(s.loss[n]||0)+Math.max(0,v) },
+warReport(w){
+  const me=this.player, mine=me&&this.side(w,me); if(!mine) return;
+  const st=this.warStat(w), foes=mine>0?[w.d,...w.da]:[w.a,...w.aa];
+  const foeLoss=Object.entries(st.loss).filter(([n])=>this.side(w,n)===-mine||foes.includes(n)).reduce((s,[,v])=>s+v,0);
+  const list=(k,sign)=>{ const x=st.got.filter(g=>g[1]===sign); return x.length?`<p>${L(k)}: <b>${x.length}</b><br>${x.map(g=>this.tag(g[0])).join(', ')}</p>`:`<p>${L(k)}: <b>0</b></p>` };
+  this.modal({title:L('rep_t'),html:`<p class="note">${L('rep_vs',this.tag(foes[0]),this.day-w.start)}</p><div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><b>${fmt(st.loss[me]||0)}</b><small>${L('rep_mine')}</small></div><div class="stat"><b>${fmt(foeLoss)}</b><small>${L('rep_foe')}</small></div></div>${list('rep_got',mine)}${list('rep_lost',-mine)}`,buttons:[{t:L('close')}]});
+},
+
+/* ---------- обучение ---------- */
+tipTick(){
+  if(this.tipDone||this.tipOpen||this.modalOpen||this.over||!this.player) return;
+  if(this.wars.some(w=>this.side(w,this.player))){ this.tipOpen=true; this.tipStep=0; this.showTip(); }
+},
+showTip(){
+  this.renderSpeed();
+  const e=$('tip'); if(!this.tipOpen){ e.classList.add('hidden'); return; }
+  const i=this.tipStep, last=i===3;
+  e.innerHTML=`<b style="color:var(--cyan)">${L('tip_t',i+1,4)}</b><p>${L('tip_'+(i+1))}</p><div class="row"><span>${L('tip_pause')}</span>${last?'':`<button class="sm" id="tipSkip">${L('tip_skip')}</button>`}<button class="sm on" id="tipNext">${L(last?'tip_done':'tip_next')}</button></div>`;
+  e.classList.remove('hidden');
+  $('tipNext').onclick=()=>{ SFX.click(); last?this.endTip():(this.tipStep++,this.showTip()) };
+  if(!last) $('tipSkip').onclick=()=>{ SFX.click(); this.endTip() };
+},
+endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_tip_done','1')}catch(e){} this.showTip() },
+
+/* ---------- интерфейс ---------- */
+  tag(id){ const t=this.T[id]; return flag(t.iso)+t.name },
+  color(owner){ return `hsl(${this.T[owner].hue},${owner===this.player?75:38}%,${owner===this.player?45:31}%)` },
+  setSpeed(v){ this.speed=v; this.acc=0; this.renderSpeed() },
+  renderSpeed(){
+    const paused=!this.speed||this.modalOpen||this.tipOpen||this.over;
+    document.querySelectorAll('[data-speed]').forEach(b=>{
+      const selected=+b.dataset.speed===(paused?0:this.speed);
+      b.classList.toggle('on',selected);
+      b.setAttribute('aria-pressed',String(selected));
+    });
+  },
+  labelButton(button,label){ button.title=label; button.setAttribute('aria-label',label) },
+  labelMapButton(){
+    const button=$('globeBtn');
+    this.labelButton(button,L(this.globe?'map_flat':'map_globe'));
+    button.classList.toggle('on',!this.globe);
+  },
+  labelPanelButton(){
+    const collapsed=$('sheet').classList.contains('min'), button=$('minBtn');
+    button.textContent=collapsed?'▴':'▾';
+    button.setAttribute('aria-expanded',String(!collapsed));
+    this.labelButton(button,L(collapsed?'panel_show':'panel_hide'));
+  },
+  toast(t){ const box=$('toast'), e=document.createElement('div'); e.innerHTML=t; box.appendChild(e); while(box.children.length>3) box.firstChild.remove(); setTimeout(()=>e.remove(),3500) },
+  // всплывающие сообщения только о событиях, касающихся нашей страны
+  say(k,a,mine){ const me=this.player; if(!me||!(mine||a.includes('@'+me))) return;
+    this.toast(L(k,...a.map(x=>x[0]==='@'?this.tag(x.slice(1)):x[0]==='#'?L(x.slice(1)):x))) },
+
+  langScreen(){ this.modal({title:'🌍 IRON GLOBE',html:'<p>Choose your language / Выберите язык</p>',buttons:[['ru',flag('ru')+'Русский'],['en',flag('gb')+'English']].map(([l,t])=>({t,f:()=>{this.setLang(l);this.startScreen()}}))}) },
+  setLang(l){ LANG=l; try{localStorage.setItem('gsrt_lang',l)}catch(e){} this.applyLang() },
+  applyLang(){
+    document.documentElement.lang=LANG||'ru';
+    for(const [id,key] of [['donBtn','donate'],['achBtn','ach'],['menuBtn','menu'],['closeBtn','close']]){
+      this.labelButton($(id),L(key));
+    }
+    document.querySelectorAll('[data-sec]').forEach(b=>this.labelButton(b,L('t_'+b.dataset.sec)));
+    document.querySelectorAll('[data-speed]').forEach(b=>this.labelButton(b,+b.dataset.speed?L('speed_ui',b.dataset.speed):L('pause_ui')));
+    this.labelMapButton(); this.labelPanelButton();
+    this.lastHtml=''; $('toast').innerHTML=''; this.showTip(); if(this.ready) this.render();
+  },
+  menu(){ this.modal({title:L('menu'),buttons:[{t:L('back'),c:'good'},{t:L(SFX.muted?'snd_off':'snd_on'),f:()=>{this.toggleSound();this.menu()}},{t:L('settings'),f:()=>this.settings()},{t:L('donate'),f:()=>this.donate()},{t:L('restart'),c:'war',f:()=>this.confirm(L('wipe_q'),'',()=>this.restart())}]}) },
+  settings(){ this.modal({title:L('settings'),html:`<p>${L('lang_h')}</p>`,buttons:[...['ru','en'].map(l=>({t:l==='ru'?flag('ru')+'Русский':flag('gb')+'English',c:LANG===l?'good':'',f:()=>{this.setLang(l);this.settings()}})),{t:L('close')}]}) },
+  donate(onClose){ this.modal({title:L('donate'),html:`<p>${L('donate_h')}</p><p class="note">${L('usdt')}</p><code class="addr">${USDT}</code>`,buttons:[
+    {t:L('card'),c:'gold',f:()=>{const w=window.Telegram?.WebApp; w?.initData?w.openLink(DONATE_URL):window.open(DONATE_URL,'_blank','noopener');this.donate(onClose)}},
+    {t:L('copy'),f:()=>{this.copy(USDT);this.donate(onClose)}},{t:L('close'),f:onClose}]}) },
+  copy(v){
+    const ok=()=>this.toast(L('copied')), old=()=>{const a=document.createElement('textarea'); a.value=v; a.style.cssText='position:fixed;opacity:0;user-select:text;-webkit-user-select:text'; document.body.appendChild(a); a.select(); let r=false; try{r=document.execCommand('copy')}catch(e){} a.remove(); r?ok():this.toast(L('nocopy'))};
+    navigator.clipboard?navigator.clipboard.writeText(v).then(ok,old):old();
+  },
+  confirm(title,html,yes){ this.modal({title,html,color:'var(--red)',buttons:[{t:L('yes'),c:'war',f:yes},{t:L('cancel')}]}) },
+  modal(m){
+    if($('modal').classList.contains('hidden')) this.modalReturnFocus=document.activeElement;
+    this.modalQ.push(m);
+    if(!this.modalOpen) this.nextModal();
+  },
   nextModal(){
     const m=this.modalQ.shift();
-    if(!m){ this.modalOpen=false; $('modal').classList.add('hidden'); return; }
+    if(!m){
+      this.modalOpen=false; $('modal').classList.add('hidden'); this.renderSpeed();
+      if(this.modalReturnFocus?.isConnected) this.modalReturnFocus.focus({preventScroll:true});
+      this.modalReturnFocus=null;
+      return;
+    }
     this.modalOpen=true; // пока окно открыто, время стоит
     const c=$('card'); c.style.borderColor=m.color||'var(--cyan)';
-    c.innerHTML=`<h2 style="color:${m.color||'var(--text)'}">${m.title}</h2>${m.html||''}`;
-    m.buttons.forEach(b=>{ const e=document.createElement('button'); e.className='act '+(b.c||''); e.innerHTML=b.t;
-      e.onclick=()=>{ SFX.init(); SFX.click(); this.modalOpen=false; if(b.f) b.f(); if(!this.modalOpen) this.nextModal(); this.render() };
+    c.innerHTML=`<h2 id="dialogTitle" style="color:${m.color||'var(--text)'}">${m.title}</h2>${m.html||''}`;
+    m.buttons.forEach(b=>{ const e=document.createElement('button'); e.className='act '+(b.c||''); e.innerHTML=b.t; e.disabled=!!b.off;
+      e.onclick=()=>{ SFX.init(); SFX.click(); this.modalOpen=false;
+        if(b.f){ b.f(); this.qUpdate(); this.save(); }
+        if(!this.modalOpen) this.nextModal();
+        this.render() };
       c.appendChild(e); });
     $('modal').classList.remove('hidden');
+    c.scrollTop=0;
+    c.focus({preventScroll:true});
+    this.renderSpeed();
+  },
+
+  // кнопки 🏭 ⚔️ 🔬: своё меню на каждый раздел, повторное нажатие закрывает
+  openSection(sec){
+    if(!this.player) return;
+    SFX.click();
+    const own=this.sel&&this.T[this.sel].owner===this.player;
+    if(own&&this.tab===sec&&!$('sheet').classList.contains('min')){ this.sel=null; return this.render(); }
+    this.tab=sec; this.select(own?this.sel:this.N[this.player].cap);
   },
 
   select(id){
-    this.sel=id; const o=this.T[id].owner;
-    if(this.player){ const mine=o===this.player; if(mine&&!['eco','army','tech'].includes(this.tab)) this.tab='eco'; if(!mine) this.tab='dip'; }
-    $('sheet').classList.remove('min'); $('minBtn').textContent='▾';
+    this.sel=id;
+    $('sheet').classList.remove('min'); this.labelPanelButton();
     this.lastHtml=''; this.render(); $('body').scrollTop=0;
   },
 
   render(){
     this.renderHud();
-    $('mine').classList.toggle('hidden',!this.player||(!!this.sel&&innerWidth<768)); // на телефоне кнопка не прячется под панелью
     const sheet=$('sheet');
+    const own=!!this.player&&!!this.sel&&this.T[this.sel].owner===this.player;
+    document.querySelectorAll('[data-sec]').forEach(b=>b.classList.toggle('on',own&&b.dataset.sec===this.tab));
     if(!this.sel){ sheet.classList.add('hidden'); return; }
     sheet.classList.remove('hidden');
     const t=this.T[this.sel], o=t.owner, n=this.N[o], me=this.player, mine=me&&o===me;
     const btn=(a,arg,title,sub,cost,off,cls='')=>`<button class="act ${cls}" data-a="${a}" data-arg="${arg}" ${off?'disabled':''}><span>${title}${sub?`<small>${sub}</small>`:''}</span><em>${cost||''}</em></button>`;
     const stat=(v,l)=>`<div class="stat"><b>${v}</b><small>${l}</small></div>`;
-    const title=this.tag(t.id)+(o!==t.id?` <small style="color:var(--muted)">· под властью: ${this.T[o].ru}</small>`:'');
+    const q=mine&&this.tab==='quests';
+    const title=q?L('t_quests'):(mine?L('t_'+this.tab).split(' ')[0]+' ':'')+this.tag(t.id)+(o!==t.id?` <small style="color:var(--muted)">· ${L('under',this.T[o].name)}</small>`:'');
     if($('sheetTitle').innerHTML!==title) $('sheetTitle').innerHTML=title;
-    let tabs='', h=`<div class="stats">${stat(fmt(n.gold),'🪙 Казна')}${stat('+'+fmt(this.income(o)),'📈 Доход')}${stat(fmt(this.power(o)),'⚔️ Мощь')}${stat(Math.floor(n.nuk),'☢️ ЯО')}</div>`;
-    if(!me){
-      h+=btn('play','',`👑 ИГРАТЬ ЗА ЭТУ СТРАНУ`,'','',false,'gold');
+    let h=q?this.questsHtml():`<div class="stats">${stat(fmt(n.gold),'🪙 '+L('s_gold'))}${stat('+'+fmt(this.income(o)),'📈 '+L('s_inc'))}${stat(fmt(this.power(o)),'⚔️ '+L('s_pow'))}${stat(Math.floor(n.nuk),'☢️ '+L('s_nuk'))}</div>`;
+    if(q){}
+    else if(!me){
+      h+=btn('play','',L('play'),'','',false,'gold');
     } else if(mine){
-      tabs=[['eco','🏭 Экономика'],['army','⚔️ Армия'],['tech','🔬 Технологии']].map(([k,l])=>`<button data-tab="${k}" class="${this.tab===k?'on':''}">${l}</button>`).join('');
       const P=n;
+      if(t.id!==me&&(t.rv||t.unrest>.2)){
+        h+=`<div class="note">${t.rv?L('rv_left',t.rv-this.day):L('rv_state',Math.round(t.unrest*100))}</div>`;
+        h+=btn('suppress','',L('rv_btn'),L('rv_btn_d'),`${this.suppressCost(t.id)} 🪙`,P.gold<this.suppressCost(t.id),'war');
+      }
+      if(this.coal&&this.coal.t===me) h+=`<div class="note">${L('co_vsyou',this.coal.m.map(x=>this.tag(x)).join(', '))}</div>`;
       if(this.tab==='army'){
-        h+=`<div class="seg">${[1,10,100,0].map(q=>`<button class="sm ${this.qty===q?'on':''}" data-a="qty" data-arg="${q}">${q?'×'+q:'МАКС'}</button>`).join('')}</div>`;
+        h+=`<div class="seg">${[1,10,100,0].map(q=>`<button class="sm ${this.qty===q?'on':''}" data-a="qty" data-arg="${q}">${q?'×'+q:L('max')}</button>`).join('')}</div>`;
         for(const k in UNITS){ const u=UNITS[k], q=this.qty||Math.floor(P.gold/u.c);
-          h+=btn('unit',k,`${u.i} ${u.n}: ${fmt(P[k])}`,`+${fmt(q*u.p)} мощи`,`${fmt(q*u.c)} 🪙`,q<1||P.gold<q*u.c); }
-        if(P.tech.nuke) h+=btn('warhead','',`☢️ Боеголовка: ${P.nuk}`,'Удар наносится из карточки врага',`${NUKE_COST} 🪙`,P.gold<NUKE_COST,'nuke');
-        h+=`<div class="note">Содержание армии: −${fmt(this.upkeep(me))} 🪙 в день. Армия делится между фронтами.</div>`;
+          h+=btn('unit',k,`${u.i} ${L('u_'+k)}: ${fmt(P[k])}`,L('plus',fmt(this.unitPower(me,k,q))),`${fmt(q*u.c)} 🪙`,q<1||P.gold<q*u.c); }
+        if(P.tech.nuke) h+=btn('warhead','',L('warhead',P.nuk),L('warhead_d'),`${NUKE_COST} 🪙`,P.gold<NUKE_COST,'nuke');
+        h+=`<div class="note">${L('upkeep',fmt(this.upkeep(me)))}</div>`;
       } else if(this.tab==='tech'){
         for(const k in TECHS){ const x=TECHS[k], done=P.tech[k], locked=x.req&&!P.tech[x.req];
-          h+=btn('tech',k,`${x.i} ${x.n}`,x.d+(locked?` · нужно: ${TECHS[x.req].n}`:''),done?'✅':`${x.c} 🔬`,done||locked||P.sci<x.c,done?'good':''); }
+          h+=btn('tech',k,`${x.i} ${L(k)}`,L(k+'_d')+(locked?' · '+L('need',L(x.req)):''),done?'✅':`${x.c} 🔬`,done||locked||P.sci<x.c,done?'good':''); }
       } else {
         const fc=this.facCost(me), lc=this.labCost(me);
-        h+=btn('fac','',`🏭 Построить завод (${P.fac})`,'+5 дохода в день',`${fmt(fc)} 🪙`,P.gold<fc);
-        h+=btn('lab','',`🧪 Открыть лабораторию (${P.lab})`,'+1 науки в день',`${fmt(lc)} 🪙`,P.gold<lc);
-        h+=`<div class="note">Территорий: ${this.lands(me).length}. Наука: +${fmt(this.sciIncome(me))}/д. Пакты и альянсы дают +3% торгового дохода каждый. Захваченные земли сначала бунтуют и приносят меньше.</div>`;
+        h+=btn('fac','',L('fac',P.fac),L('fac_d',5+P.fac,fmt(this.facBonus(P.fac))),`${fmt(fc)} 🪙`,P.gold<fc);
+        h+=btn('lab','',L('lab',P.lab),L('lab_d',1+P.lab,fmt(this.labBonus(P.lab))),`${fmt(lc)} 🪙`,P.gold<lc);
+        this.lands(me).filter(id=>this.T[id].rv).forEach(id=>{ h+=btn('seeland',id,L('rv_row',this.tag(id)),L('rv_days',this.T[id].rv-this.day),'➜',false,'war') });
+        h+=`<div class="note">${L('eco_note',this.lands(me).length,fmt(this.sciIncome(me)))}</div>`;
         this.wars.filter(w=>this.side(w,me)).forEach(w=>{ const e=this.side(w,me)>0?w.d:w.a;
-          h+=btn('goto',e,`🔥 Война: ${this.tag(e)}`,'Открыть противника','➜',false,'war'); });
+          h+=btn('goto',e,L('atwar',this.tag(e)),L('open'),'➜',false,'war'); });
       }
     } else {
       const k=pairKey(me,o), r=Math.round(this.getRel(me,o)), w=this.warBetween(me,o), P=this.N[me], pact=this.pact[k]>this.day, al=this.ally[k];
-      const status=w?'🔥 Война':al?'🤝 Союзник':pact?'📜 Пакт о ненападении':this.truce[k]>this.day?'🕊️ Перемирие':'Нейтралитет';
-      h+=`<div class="note">${status} · отношения: <b style="color:${r<0?'var(--red)':'var(--green)'}">${r>0?'+':''}${r}</b> · союзники: ${this.allies(o).map(x=>flag(this.T[x].iso)).join('')||'нет'}</div>`;
+      const status=L(w?'st_war':al?'st_ally':pact?'st_pact':this.truce[k]>this.day?'st_truce':'st_none');
+      h+=`<div class="note">${status} · ${L('rel')}: <b style="color:${r<0?'var(--red)':'var(--green)'}">${r>0?'+':''}${r}</b> · ${L('allies')}: ${this.allies(o).map(x=>flag(this.T[x].iso)).join('')||L('none')}</div>`;
+      if(this.coal&&this.coal.m.includes(o)) h+=`<div class="note">${L('co_in',this.tag(this.coal.t))}</div>`;
       if(w){
-        const s=this.side(w,me), adv=Math.round(50+w.p*s/2);
-        h+=`<div class="note">Линия фронта<div class="bar"><i style="width:${adv}%"></i></div>Ваши ${fmt(this.power(me))} ⚔️ против ${fmt(this.power(o))}</div>`;
-        if(w.a!==me&&w.d!==me) h+=btn('peace','white','🕊️ Выйти из войны');
+        const s=this.side(w,me), my=this.sideForce(w,s), foe=this.sideForce(w,-s), adv=Math.round(100*my/Math.max(1,my+foe));
+        const who=sign=>(sign>0?[w.a,...w.aa]:[w.d,...w.da]).map(x=>`${this.tag(x)} ${fmt(this.power(x))}`).join(', ');
+        if(!w.tA||!w.tD) this.pickTargets(w);
+        const land=this.T[w.p>=0?w.tA:w.tD], pct=Math.round(Math.abs(w.p));
+        const front=pct&&land?L(w.p*s>0?'front_us':'front_them',this.tag(land.id),pct):L('front_none');
+        h+=`<div class="note"><b style="color:var(--text)">${L('versus',fmt(my),fmt(foe))}</b><div class="bar"><i style="width:${adv}%"></i></div>${L('war_with',who(s))}<br>${L('war_foe',who(-s))}<br>${front}</div>`;
+        if(w.a!==me&&w.d!==me) h+=btn('peace','white',L('leave'));
         else {
-          h+=btn('peace','white','🕊️ Белый мир','Без выплат');
-          h+=btn('peace','demand','💰 Потребовать репарации','Половина казны врага, нужен явный перевес');
-          h+=btn('peace','pay','🏳️ Откупиться','Отдать 40% казны');
+          h+=btn('peace','white',L('white'),L('white_d'));
+          h+=btn('peace','demand',L('demand'),L('demand_d'));
+          h+=btn('peace','pay',L('pay'),L('pay_d'));
         }
-        if(P.tech.nuke) h+=btn('launch','',`☢️ Ядерный удар`,P.nuk<1?'Нет боеголовок':this.day<P.nukeDay?`Перезарядка: ${P.nukeDay-this.day} дн.`:`Боеголовок: ${P.nuk}`,'🚀',P.nuk<1||this.day<P.nukeDay,'nuke');
+        if(P.tech.nuke) h+=btn('launch','',L('strike'),P.nuk<1?L('no_wh'):this.day<P.nukeDay?L('reload',P.nukeDay-this.day):L('wh_n',P.nuk)+' · '+L('nuke_fx'),'🚀',P.nuk<1||this.day<P.nukeDay,'nuke');
       } else {
-        const can=this.reachable(me,o);
-        h+=btn('war','','🔥 Объявить войну',can?'Начать захват':'Далеко: изучите «Дальнюю проекцию»','⚔️',!can,'war');
-        h+=btn('gift','','🎁 Отправить помощь','Отношения +15','300 🪙',P.gold<300);
-        if(!al) h+=btn('pact','','📜 Пакт о ненападении','Нужны отношения от 0',pact?'✅':'',pact||r<0);
-        h+=al?btn('unally','','💔 Расторгнуть альянс'):btn('ally','','🤝 Заключить альянс',`Нужны отношения от 40 (не более 4)`,'',r<40||this.allies(me).length>=4,'good');
-        if(this.wars.some(x=>x.a===me||x.d===me)) h+=btn('call','','📣 Позвать на помощь','В вашу войну, отношения от 40','',r<40);
+        const can=this.reachable(me,o), truce=this.truce[k]>this.day;
+        h+=btn('war','',L('declare'),
+          truce?L('truce_left',this.truce[k]-this.day):L(can?'can':'far'),'⚔️',!can||truce,'war');
+        h+=btn('gift','',L('gift'),L('gift_d'),'300 🪙',P.gold<300);
+        if(!al) h+=btn('pact','',L('pact'),L('pact_d'),pact?'✅':'',pact||r<0);
+        h+=al?btn('unally','',L('unally')):btn('ally','',L('ally'),L('ally_d'),'',r<40||this.allies(me).length>=4,'good');
+        if(this.wars.some(x=>x.a===me||x.d===me)) h+=btn('call','',L('call'),L('call_d'),'',r<40);
       }
     }
-    if($('tabs').innerHTML!==tabs) $('tabs').innerHTML=tabs;
-    if(h!==this.lastHtml){ this.lastHtml=h; const b=$('body'), y=b.scrollTop; b.innerHTML=h; b.scrollTop=y; }
+    if(h!==this.lastHtml){
+      this.lastHtml=h;
+      const b=$('body'), y=b.scrollTop, focused=document.activeElement;
+      const action=b.contains(focused)?focused.dataset.a:null;
+      b.innerHTML=h;
+      if(action){
+        const replacement=[...b.querySelectorAll('button:not(:disabled)')].find(el=>el.dataset.a===action&&el.dataset.arg===focused.dataset.arg);
+        replacement?.focus({preventScroll:true});
+      }
+      b.scrollTop=y;
+    }
   },
 
   renderHud(){
     const me=this.player; if(!me) return;
-    const P=this.N[me], net=this.income(me)-this.upkeep(me), own=this.lands(me).length, need=Math.ceil(this.ids.length*GOAL);
+    const rich=this.N[me].gold>=2000; if(rich&&!this.rich) SFX.buy(); this.rich=rich;
+    const P=this.N[me], net=this.income(me)-this.upkeep(me), balance=(net<0?'':'+')+fmt(net);
     const set=(id,h)=>{ const e=$(id); if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h} };
     set('hudName',this.tag(me));
-    set('date',new Date(2027,0,1+this.day).toLocaleDateString('ru-RU'));
-    set('res',`<div><b>${fmt(P.gold)}</b><span style="color:${net<0?'var(--red)':'var(--green)'}">🪙 ${net<0?'':'+'}${fmt(net)}</span></div><div><b style="color:var(--red)">${fmt(this.power(me))}</b><span>⚔️ мощь</span></div><div><b style="color:var(--cyan)">${fmt(P.sci)}</b><span>🔬 +${fmt(this.sciIncome(me))}</span></div><div><b style="color:var(--purple)">${P.nuk}</b><span>☢️ ЯО</span></div><div><b>${own}/${need}</b><span>👑 цель</span></div>`);
-    $('goal').firstElementChild.style.width=Math.min(100,own/need*100)+'%';
+    set('date',new Date(2027,0,1+this.day).toLocaleDateString(LANG==='en'?'en-GB':'ru-RU'));
+    set('res',`<div>🪙 <b>${fmt(P.gold)}</b> <span title="${L('gold_net',balance)}" style="color:${net<0?'var(--red)':'var(--green)'}">${balance}</span></div><div>⚔️ <b style="color:var(--red)">${fmt(this.power(me))}</b></div><div>🔬 <b style="color:var(--cyan)">${fmt(P.sci)}</b> <span>+${fmt(this.sciIncome(me))}</span></div><div>☢️ <b style="color:var(--purple)">${P.nuk}</b></div>`);
   },
 
   bindUI(){
@@ -743,32 +1667,48 @@ const game = {
     ['pointerup','pointercancel'].forEach(ev=>window.addEventListener(ev,()=>setTimeout(()=>this.holding=false,60)));
     document.addEventListener('pointerdown',()=>SFX.init());
     document.addEventListener('click',e=>{
-      const el=e.target.closest('[data-a],[data-tab],[data-speed],[data-mode],[data-news]'); if(!el||el.disabled) return;
+      const el=e.target.closest('[data-a],[data-sec],[data-speed]'); if(!el||el.disabled) return;
       const d=el.dataset;
       if(d.speed!==undefined){ SFX.click(); this.setSpeed(+d.speed); }
-      else if(d.mode){ SFX.click(); this.mode=d.mode; document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===d.mode));
-        this.toast({pol:'🗺️ Политическая карта',dip:'🤝 Зелёные — союзники, синие — пакт, красные — война',mil:'⚔️ Чем ярче, тем сильнее армия'}[d.mode]); }
-      else if(d.news!==undefined) this.openNews(+d.news);
-      else if(d.tab){ SFX.click(); this.tab=d.tab; this.lastHtml=''; this.render(); }
+      else if(d.sec) this.openSection(d.sec);
+      else if(d.a==='seeland'){ this.select(d.arg); this.flyTo(d.arg); }
       else if(d.a==='goto'){ this.select(this.N[d.arg].cap); this.flyTo(this.N[d.arg].cap); }
       else { this.act(d.a,d.arg); this.render(); }
     });
-    document.querySelector('[data-mode=pol]').classList.add('on');
     $('closeBtn').onclick=()=>{ this.sel=null; this.render() };
-    $('minBtn').onclick=()=>{ const m=$('sheet').classList.toggle('min'); $('minBtn').textContent=m?'▴':'▾' };
-    $('mine').onclick=()=>{ SFX.click(); const c=this.N[this.player].cap; this.select(c); this.flyTo(c) };
+    $('minBtn').onclick=()=>{ $('sheet').classList.toggle('min'); this.labelPanelButton(); };
     try{ SFX.muted=localStorage.getItem('gsrt_mute')==='1' }catch(e){}
-    $('snd').textContent=SFX.muted?'🔇':'🔊';
-    $('snd').onclick=()=>{ SFX.muted=!SFX.muted; $('snd').textContent=SFX.muted?'🔇':'🔊'; try{localStorage.setItem('gsrt_mute',SFX.muted?'1':'0')}catch(e){} SFX.click() };
-    $('menuBtn').onclick=()=>this.modal({title:'☰ Меню',html:`<p class="note">Игра сохраняется автоматически. Сложность: ${DIFF[this.diff].n}.<br>Пробел — пауза, 1/2/3 — скорость.</p>`,
-      buttons:[{t:'▶ Вернуться',c:'good'},{t:'🔄 Начать заново',c:'war',f:()=>this.confirm('Стереть прогресс?','',()=>this.restart())}]});
-    $('newsAll').onclick=()=>this.modal({title:'📜 Мировые новости',html:`<div style="max-height:55vh;overflow-y:auto;touch-action:pan-y">${this.news.map(n=>`<div class="item ${n.type}" style="white-space:normal">День ${n.day} · ${n.html}</div>`).join('')}</div>`,buttons:[{t:'Закрыть'}]});
+    $('achBtn').onclick=()=>{ SFX.click(); this.achievements() };
+    $('menuBtn').onclick=()=>this.menu();
+    $('donBtn').onclick=()=>{ SFX.click(); this.donate() };
+    setInterval(()=>{
+      if(!this.player||this.over||document.hidden) return;
+      if(this.qUpdate()) this.save();
+      this.achCheck();
+      if(this.tab==='quests'&&this.sel&&!this.holding) this.render();
+    },1000);
     window.addEventListener('keydown',e=>{
-      if(!this.player||this.modalOpen) return;
-      if(e.code==='Space'){ e.preventDefault(); this.setSpeed(this.speed?0:1) }
+      if(this.modalOpen){
+        if(e.key==='Tab'){
+          const buttons=[...$('card').querySelectorAll('button:not(:disabled)')];
+          const active=document.activeElement, first=buttons[0], last=buttons.at(-1);
+          if(buttons.length&&(!buttons.includes(active)||(e.shiftKey?active===first:active===last))){
+            e.preventDefault();
+            (e.shiftKey?last:first).focus();
+          }
+        }
+        return;
+      }
+      if(!this.player) return;
+      if(e.code==='Escape'){ this.sel=null; this.render() }
+      if(e.code==='Space'&&!e.target.closest?.('button')){ e.preventDefault(); this.setSpeed(this.speed?0:1) }
       const s={'1':1,'2':3,'3':8}[e.key]; if(s) this.setSpeed(s);
     });
-    document.addEventListener('visibilitychange',()=>{ if(document.hidden) this.save() });
+    document.addEventListener('visibilitychange',()=>{
+      this.last=0;
+      if(document.hidden) this.save();
+      else if(this.player){ if(this.qUpdate()) this.save(); this.render(); }
+    });
     window.addEventListener('pagehide',()=>this.save());
   },
 
@@ -778,10 +1718,10 @@ const game = {
     let hit=this.ids.find(id=>c.isPointInPath(this.T[id].p,x,y));
     c.restore();
     if(!hit){ // маленькие страны: ближайший центр в радиусе пальца
-      hit=this.ids.map(id=>[id,Math.hypot(this.T[id].x-x,this.T[id].y-y)*this.tr.k]).sort((a,b)=>a[1]-b[1])[0];
+      hit=this.ids.filter(id=>this.T[id].vis).map(id=>[id,Math.hypot(this.T[id].x-x,this.T[id].y-y)*this.tr.k]).sort((a,b)=>a[1]-b[1])[0];
       hit=hit&&hit[1]<16?hit[0]:null;
     }
-    if(hit){ SFX.click(); this.select(hit) }
+    if(hit){ SFX.click(); if(this.tab==='quests') this.tab='eco'; this.select(hit) }
   },
 
   /* ---------- эффекты и отрисовка ---------- */
@@ -790,51 +1730,64 @@ const game = {
 
   loop(ts){
     const dt=Math.min(.1,(ts-(this.last||ts))/1000); this.last=ts;
-    if(this.player&&this.speed&&!this.modalOpen&&!this.over&&!document.hidden){
+    this.tipTick();
+    if(this.player&&this.speed&&!this.tipOpen&&!this.modalOpen&&!this.over&&!document.hidden){
       this.acc+=dt*this.speed;
       let ran=false;
-      while(this.acc>=1&&!this.modalOpen&&this.speed){ this.tick(); this.acc-=1; ran=true; }
+      while(this.acc>=1&&!this.modalOpen&&this.speed){ this.acc-=1; this.tick(); ran=true; this.tipTick(); if(this.tipOpen){ this.acc=0; break; } }
       if(ran&&!this.holding) this.render();
     }
     this.draw(ts/1000,dt);
     requestAnimationFrame(t=>this.loop(t));
   },
 
-  fill(id){
-    const t=this.T[id], o=t.owner, me=this.player;
-    if(this.mode==='mil'){ const v=Math.min(1,Math.log10(1+this.power(o))/4); return `hsl(${40-v*40},${30+v*60}%,${12+v*38}%)`; }
-    if(this.mode==='dip'){
-      const ref=me||o;
-      if(!me) return '#334155';
-      if(o===ref) return '#0ea5e9';
-      const k=pairKey(ref,o);
-      if(this.warBetween(ref,o)) return '#b91c1c';
-      if(this.ally[k]) return '#059669';
-      if(this.pact[k]>this.day) return '#2563eb';
-      const r=this.getRel(ref,o);
-      return r>15?'#3f6b52':r<-15?'#9a5b24':'#334155';
+  // границы только между разными владельцами; пересчёт при захвате или повороте
+  updateBorders(){
+    const key=this.mapVersion+'|'+this.player;
+    if(key===this.borderKey) return;
+    this.borderKey=key;
+    const gp=d3.geoPath(this.proj), me=this.player;
+    if(!this.borderMeshes||this.borderMeshes.player!==me){
+      const own=g=>this.T[g.properties.name]?.owner;
+      const mesh=f=>topojson.mesh(this.topo,this.topo.objects.countries,f);
+      this.borderMeshes={
+        player:me,
+        world:mesh((a,b)=>a===b||own(a)!==own(b)),
+        mine:me?mesh((a,b)=>a===b?own(a)===me:(own(a)===me)!==(own(b)===me)):null
+      };
     }
-    return this.color(o);
+    this.borderPath=new Path2D(gp(this.borderMeshes.world)||'');
+    this.myBorder=this.borderMeshes.mine?new Path2D(gp(this.borderMeshes.mine)||''):null;
   },
 
   draw(time,dt){
+    // без войн и эффектов картинка не меняется: кадр пропускаем (экономит батарею телефона)
+    if(!this.dirty&&!this.wars.length&&!this.fx.length&&this.shake<=.3){
+      const key=[this.tr.k,this.tr.x,this.tr.y,this.sel,this.player,LANG,this.W,this.H,this.mapVersion].join('|');
+      if(key===this.lastFrame) return;
+      this.lastFrame=key;
+    } else this.lastFrame='';
     const c=this.ctx, k=this.tr.k, d=this.dpr;
     c.setTransform(1,0,0,1,0,0); c.fillStyle='#0b1120'; c.fillRect(0,0,this.cv.width,this.cv.height);
     let sx=0,sy=0; if(this.shake>.3){ sx=rnd(-1,1)*this.shake; sy=rnd(-1,1)*this.shake; this.shake*=Math.pow(.02,dt); }
     c.setTransform(d*k,0,0,d*k,d*(this.tr.x+sx),d*(this.tr.y+sy));
     c.lineJoin='round';
-    this.ids.forEach(id=>{ const t=this.T[id]; c.fillStyle=this.fill(id); c.fill(t.p);
-      if(t.unrest>.05&&t.owner!==id){ c.fillStyle=`rgba(0,0,0,${t.unrest*.3})`; c.fill(t.p) }
-      c.strokeStyle='#0b1120aa'; c.lineWidth=.8/k; c.stroke(t.p); });
+if(this.dirty) this.project();
+if(this.sphere){ c.fillStyle='#10294a'; c.fill(this.sphere); c.strokeStyle='#38bdf833'; c.lineWidth=.6/k; c.stroke(this.grid); c.strokeStyle='#38bdf8aa'; c.lineWidth=2/k; c.stroke(this.sphere); }
+this.ids.forEach(id=>{ const t=this.T[id]; c.fillStyle=this.color(t.owner); c.fill(t.p);
+      c.strokeStyle=c.fillStyle; c.lineWidth=.8/k; c.stroke(t.p); }); // заливка без швов внутри державы
+    this.updateBorders();
+    c.strokeStyle='#0b1120'; c.lineWidth=1/k; c.stroke(this.borderPath);
 
-    if(this.player){ c.strokeStyle='#38bdf8'; c.lineWidth=1.6/k; this.lands(this.player).forEach(id=>c.stroke(this.T[id].p)); }
+    if(this.player){ c.strokeStyle='#38bdf8'; c.lineWidth=1.6/k; c.stroke(this.myBorder); }
 
     // фронты и стрелки
     this.wars.forEach(w=>{
       if(!w.tA||!w.tD) this.pickTargets(w);
       const fwd=w.p>=0, att=fwd?w.a:w.d, t=this.T[fwd?w.tA:w.tD]; if(!t) return;
       const src=this.T[this.lands(att).find(id=>t.adj.includes(id))||this.N[att].cap];
-      // захваченная часть страны растёт от границы
+if(!t.vis||!src.vis) return;
+// захваченная часть страны растёт от границы
       let e=t.pts[0],best=1e9; t.pts.forEach(p=>{const q=Math.hypot(p[0]-src.x,p[1]-src.y); if(q<best){best=q;e=p}});
       const far=Math.max(...t.pts.map(p=>Math.hypot(p[0]-e[0],p[1]-e[1])),3);
       const rad=far*Math.abs(w.p)/100+1.5/k;
@@ -863,16 +1816,16 @@ const game = {
 
     // флаги и названия
     const placed=[];
-    this.ids.map(id=>this.T[id]).sort((a,b)=>b.size-a.size).forEach(t=>{
+    this.bySize.forEach(t=>{
       const cap=this.N[t.owner].cap===t.id&&this.N[t.owner].alive;
-      const wpx=(t.b[1][0]-t.b[0][0])*k; if(!cap||(wpx<46&&t.owner!==this.player)) return;
+      const wpx=(t.b[1][0]-t.b[0][0])*k; if(!t.vis||!cap||(wpx<46&&t.owner!==this.player)) return;
       const x=t.x*k, y=t.y*k; if(placed.some(p=>Math.abs(p[0]-x)<48&&Math.abs(p[1]-y)<30)) return; placed.push([x,y]);
       const iso=this.T[t.owner].iso;
-      if(!this.flags[iso]&&iso!=='xx'){ this.flags[iso]=new Image(); this.flags[iso].src=`https://flagcdn.com/w40/${iso}.png`; }
+      if(!this.flags[iso]&&iso!=='xx'){ this.flags[iso]=new Image(); this.flags[iso].onload=()=>{this.lastFrame=''}; this.flags[iso].src=`https://flagcdn.com/w40/${iso}.png`; }
       const img=this.flags[iso];
       if(img&&img.complete&&img.naturalWidth) c.drawImage(img,t.x-10/k,t.y-13/k,20/k,13/k);
       if(wpx>70){ c.font=`700 ${11/k}px sans-serif`; c.textAlign='center'; c.textBaseline='top'; c.lineWidth=3/k; c.strokeStyle='#0b1120cc';
-        const name=this.T[t.owner].ru; c.strokeText(name,t.x,t.y+3/k); c.fillStyle='#f1f5f9'; c.fillText(name,t.x,t.y+3/k); }
+        const name=this.T[t.owner].name; c.strokeText(name,t.x,t.y+3/k); c.fillStyle='#f1f5f9'; c.fillText(name,t.x,t.y+3/k); }
     });
 
     // эффекты
@@ -904,7 +1857,7 @@ const game = {
 };
 
 window.addEventListener('load',()=>{
-  if(!window.d3||!window.topojson){ $('loadText').textContent='Не загрузились библиотеки. Проверьте интернет и обновите страницу.'; return; }
+  if(!window.d3||!window.topojson){ $('loadText').textContent=L('nolib'); return; }
   game.init();
 });
 </script>
