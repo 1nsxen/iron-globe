@@ -162,6 +162,7 @@ button:focus-visible{outline:2px solid var(--gold)}
 #modal.impact #card{max-width:365px;padding:14px}
 #modal.impact #card h2{font-size:18px;margin-bottom:6px}
 #modal.impact #card p{margin:6px 0 9px}
+body:has(#modal.impact:not(.hidden)) #sheet{visibility:hidden}
 @media(min-width:820px),(orientation:landscape) and (max-height:540px){
  #modal.impact{justify-content:flex-end}
  #modal.impact #card{width:min(365px,42vw)}
@@ -723,10 +724,8 @@ function preparePolygon(coords){
 }
 
 // Та же ортографическая проекция D3 без повторной тригонометрии для каждой вершины.
-// Точное обрезание полигонов на горизонте оставляем D3.
 class GlobeView {
   constructor(projection){
-    this.path=d3.geoPath(projection);
     this.scale=projection.scale();
     [this.ox,this.oy]=projection.translate();
     const [lon,lat]=projection.rotate();
@@ -746,40 +745,55 @@ class GlobeView {
   polygon(part,t){
     const depth=this.depth(part.center);
     if(depth < -part.radius) return;
-    // У вытянутого острова описанная сфера может пересекать горизонт,
-    // хотя сам остров уже скрыт или целиком виден.
-    if(depth<part.radius){
-      const ring=part.rings[0];
-      let front=false,back=false;
-      for(let i=0;i<ring.length;i+=3){
-        const z=(ring[i]*this.cos-ring[i+1]*this.sin)*this.up-ring[i+2]*this.tilt;
-        if(z<0) back=true; else front=true;
-        if(front&&back) break;
-      }
-      if(!front) return;
-      if(back){
-        if(!t.p) t.p=new Path2D();
-        this.path.context(t.p)(part.geometry);
-        if(t.vis&&part===t.principal) t.b=this.path.bounds(part.geometry);
-        return;
-      }
-    }
-    if(!t.p) t.p=new Path2D();
+    const nearLimb=depth<part.radius;
     let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
     for(const ring of part.rings){
-      for(let i=0;i<ring.length;i+=3){
-        const x=ring[i],y=ring[i+1],z=ring[i+2];
-        const px=this.ox+this.scale*(x*this.sin+y*this.cos);
-        const py=this.oy-this.scale*(z*this.up+(x*this.cos-y*this.sin)*this.tilt);
-        if(!i) t.p.moveTo(px,py); else t.p.lineTo(px,py);
-        if(px<left) left=px;
-        if(px>right) right=px;
-        if(py<top) top=py;
-        if(py>bottom) bottom=py;
+      const end=ring.length-3;
+      let start=0;
+      if(nearLimb){
+        // Начинаем на видимой стороне, чтобы замкнуть контур без шва.
+        while(start<end){
+          const front=ring[start]*this.cos-ring[start+1]*this.sin;
+          if(front*this.up-ring[start+2]*this.tilt>=0) break;
+          start+=3;
+        }
+        if(start>=end) continue;
       }
-      t.p.closePath();
+      const path=t.p||(t.p=new Path2D());
+      let prevX,prevY,prevZ,exit;
+      for(let offset=0;offset<=end;offset+=3){
+        let i=start+offset;
+        if(i>=end) i-=end;
+        const x=ring[i],y=ring[i+1],z=ring[i+2];
+        const front=x*this.cos-y*this.sin;
+        const px=x*this.sin+y*this.cos, py=-z*this.up-front*this.tilt;
+        const distance=nearLimb?front*this.up-z*this.tilt:1;
+        if(offset&&(distance<0)!==(prevZ<0)){
+          // Пересечение с плоскостью горизонта. Пропущенный участок
+          // огибает диск по короткой дуге, не срезая видимую часть суши.
+          const f=distance/(distance-prevZ);
+          const angle=Math.atan2(py+(prevY-py)*f,px+(prevX-px)*f);
+          if(distance<0){
+            exit=angle;
+            path.lineTo(this.ox+this.scale*Math.cos(angle),this.oy+this.scale*Math.sin(angle));
+          }else{
+            path.arc(this.ox,this.oy,this.scale,exit,angle,Math.sin(angle-exit)<0);
+          }
+          t.clipped=true;
+        }
+        if(distance>=0){
+          const sx=this.ox+this.scale*px,sy=this.oy+this.scale*py;
+          if(offset) path.lineTo(sx,sy); else path.moveTo(sx,sy);
+          if(sx<left) left=sx;
+          if(sx>right) right=sx;
+          if(sy<top) top=sy;
+          if(sy>bottom) bottom=sy;
+        }
+        prevX=px; prevY=py; prevZ=distance;
+      }
+      path.closePath();
     }
-    if(part===t.principal) t.b=[[left,top],[right,bottom]];
+    if(part===t.principal&&left<=right) t.b=[[left,top],[right,bottom]];
   }
   lines(lines){
     const path=new Path2D();
@@ -862,9 +876,49 @@ function clearCanvas(c){
 }
 
 function visibleAt(t,bounds){
-  if(!t.b||t.parts.length>1) return true;
+  if(!t.b||t.clipped||t.parts.length>1) return true;
   return t.b[1][0]>=bounds.left&&t.b[0][0]<=bounds.right&&
     t.b[1][1]>=bounds.top&&t.b[0][1]<=bounds.bottom;
+}
+
+// Один рельеф для освещённых клубов огня и остывающего дыма.
+// Текстуры готовятся при запуске, не затрагивая генератор игровых событий.
+function cloudSprites(){
+  const size=128, field=new Float32Array(size*size);
+  let seed=193;
+  for(let step=32;step>=2;step/=2){
+    const side=size/step+1, noise=new Float32Array(side*side);
+    for(let i=0;i<noise.length;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      noise[i]=(seed/4294967296-.5)*Math.sqrt(step/32);
+    }
+    for(let y=0;y<size;y++){
+      const row=Math.floor(y/step)*side,v=(y%step)/step;
+      for(let x=0;x<size;x++){
+        const index=row+Math.floor(x/step),u=(x%step)/step;
+        const a=noise[index]*(1-u)+noise[index+1]*u;
+        const b=noise[index+side]*(1-u)+noise[index+side+1]*u;
+        field[y*size+x]+=a*(1-v)+b*v;
+      }
+    }
+  }
+  const layer=hot=>{
+    const image=document.createElement('canvas');
+    image.width=image.height=size;
+    const c=image.getContext('2d'), pixels=c.createImageData(size,size);
+    for(let i=0;i<field.length;i++){
+      const x=2*(i%size)/size-1,y=2*Math.floor(i/size)/size-1;
+      const r=x*x+y*y, light=1-r*.78+field[i]*.93-x*.1-y*.16;
+      const edge=Math.max(0,Math.min(1,(1-r)*4));
+      pixels.data[4*i]=hot?100+205*light:42+63*light;
+      pixels.data[4*i+1]=hot?285*light-63:30+47*light;
+      pixels.data[4*i+2]=hot?365*light-234:37+45*light;
+      pixels.data[4*i+3]=edge*Math.max(0,Math.min(255,(.7-r+field[i]*.53)*800));
+    }
+    c.putImageData(pixels,0,0);
+    return image;
+  };
+  return {fire:layer(true),smoke:layer(false)};
 }
 
 // Растровые заготовки маленькие и общие для всех ракет и взрывов.
@@ -886,8 +940,7 @@ function makeEffectSprites(){
     swords,
     flare:sprite(128,[[0,'#ffffff'],[.11,'#fff9c8'],[.26,'#ffda79e3'],[.59,'#ff843648'],[1,'#ff531300']]),
     heat:sprite(256,[[0,'#fffbe4'],[.18,'#fff2ab'],[.37,'#ffad33da'],[.56,'#ff621d8f'],[.8,'#ff422532'],[1,'#ff5c3400']]),
-    fire:sprite(96,[[0,'#fff9c4'],[.35,'#ffce55fd'],[.62,'#ff841af2'],[.81,'#fa471478'],[1,'#eb321000']]),
-    smoke:sprite(96,[[0,'#232439f5'],[.55,'#512e34d9'],[.76,'#993c2761'],[1,'#ff7a2100']]),
+    ...cloudSprites(),
     shock:sprite(512,[[0,'#ffc98c00'],[.72,'#ffb65705'],[.87,'#ffa24c3a'],[.915,'#ffe6ad8e'],[.93,'#fffffbe3'],[.94,'#a8f8ff70'],[1,'#7ddfff00']])
   };
 }
@@ -1058,7 +1111,8 @@ const game = {
     else this.sphere=canvasPath(this.proj,{type:'Sphere'});
     this.paint=mapPaint(this.ctx,this.sky,this.proj,this.globe);
     this.hover.clear(); this.pointer=null; this.hoverId=null; this.cv.classList.remove('pointing');
-    this.lastTransform=null; this.skyTransform=null; this.lastPointer=null; this.labelsDirty=true;
+    this.lastTransform=null; this.skyTransform=null; this.panCache=null;
+    this.lastPointer=null; this.labelsDirty=true;
     this.project();
     let k=1;
     if(!this.globe){
@@ -1083,6 +1137,7 @@ const game = {
     this.visible=[];
     for(const id of this.ids){
       const t=this.T[id];
+      t.clipped=false;
       if(view){
         view.place(t);
         t.p=null; t.b=null;
@@ -2144,9 +2199,9 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
     this.bordersDirty=false;
   },
 
-  setCamera(c,scale){
+  setCamera(c,scale,padX=0,padY=0){
     const {k,x,y}=this.tr;
-    c.setTransform(scale*k,0,0,scale*k,scale*x,scale*y);
+    c.setTransform(scale*k,0,0,scale*k,scale*(x+padX),scale*(y+padY));
     c.lineJoin='round'; c.lineCap='round';
   },
 
@@ -2167,11 +2222,36 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
   },
 
   drawTerrain(){
-    const c=this.ctx, {k,x,y}=this.tr;
-    const bounds={left:(-x-6)/k,top:(-y-6)/k,right:(this.W-x+6)/k,bottom:(this.H-y+6)/k};
+    const {k,x,y}=this.tr;
+    // При перетаскивании 2D-карты кэшируем только окрестность экрана.
+    // Размер буфера не зависит от увеличения, даже при масштабе ×16.
+    if(!this.globe&&this.moving&&k===this.lastTransform?.k){
+      const padX=Math.min(220,Math.ceil(this.W*.55)),padY=Math.min(160,Math.ceil(this.H*.4));
+      const scale=this.mapScale;
+      if(!this.panCache){
+        const image=document.createElement('canvas');
+        image.width=Math.ceil((this.W+2*padX)*scale);
+        image.height=Math.ceil((this.H+2*padY)*scale);
+        this.panCache={ctx:image.getContext('2d')};
+      }
+      const cache=this.panCache;
+      if(cache.k!==k||Math.abs(x-cache.x)>padX||Math.abs(y-cache.y)>padY||
+          cache.version!==this.mapVersion||cache.player!==this.player){
+        this.paintTerrain(cache.ctx,padX,padY);
+        Object.assign(cache,{k,x,y,version:this.mapVersion,player:this.player});
+      }
+      clearCanvas(this.ctx);
+      this.ctx.drawImage(cache.ctx.canvas,Math.round((x-cache.x-padX)*scale),Math.round((y-cache.y-padY)*scale));
+    }else this.paintTerrain(this.ctx);
+    this.terrainDirty=false;
+  },
+
+  paintTerrain(c,padX=0,padY=0){
+    const {k,x,y}=this.tr;
+    const bounds={left:(-x-padX-6)/k,top:(-y-padY-6)/k,right:(this.W-x+padX+6)/k,bottom:(this.H-y+padY+6)/k};
     this.updateBorders();
     clearCanvas(c);
-    this.setCamera(c,this.mapScale);
+    this.setCamera(c,this.mapScale,padX,padY);
     strokePath(c,this.grid,'#89dafa39',.68/k);
     if(!this.moving) strokePath(c,this.shore,'#2ac9ff1c',6/k);
     strokePath(c,this.shore,'#54dcff36',3/k);
@@ -2192,7 +2272,6 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
       c.fillStyle=this.paint.limb; c.fill(this.sphere);
       strokePath(c,this.sphere,'#bef7fff0',1.05/k);
     }
-    this.terrainDirty=false;
   },
 
   highlight(c,k){
@@ -2221,7 +2300,8 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
     const ownership=this.paintedVersion!==this.mapVersion||this.paintedPlayer!==this.player;
     if(this.dirty) this.project();
     const hoverChanged=this.updateHover(dt,moved);
-    const animated=this.wars.length>0||this.fx.length>0||this.shake>.3;
+    const frontsChanged=this.wars.length!==this.frontCount||this.wars.length&&this.day!==this.frontDay;
+    const animated=this.frontsVisible||this.fx.length>0||this.shake>0;
     const uiChanged=this.paintedSelection!==this.sel||this.paintedLanguage!==LANG;
     if(moved&&this.lastTransform) this.movingUntil=time+.12;
     const moving=time<this.movingUntil;
@@ -2235,7 +2315,7 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
     if(!this.skyTransform||this.skyTransform.k!==this.tr.k||(!this.globe&&changed)) this.drawOcean();
     const repaint=moved||ownership||this.terrainDirty;
     if(repaint) this.drawTerrain();
-    if(!repaint&&!uiChanged&&!animated&&!this.wasAnimated&&!hoverChanged&&!this.labelsDirty) return;
+    if(!repaint&&!uiChanged&&!animated&&!frontsChanged&&!this.wasAnimated&&!hoverChanged&&!this.labelsDirty) return;
     this.lastTransform=this.tr;
     this.paintedPlayer=this.player; this.paintedVersion=this.mapVersion;
     this.paintedSelection=this.sel; this.paintedLanguage=LANG;
@@ -2276,11 +2356,14 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
   },
 
   drawFronts(c,k,time,dt){
+    this.frontsVisible=false;
+    this.frontCount=this.wars.length; this.frontDay=this.day;
     this.wars.forEach(w=>{
       if(!w.tA||!w.tD) this.pickTargets(w);
       const fwd=w.p>=0, att=fwd?w.a:w.d, t=this.T[fwd?w.tA:w.tD]; if(!t) return;
       const front=this.frontGeometry(w,t,att); if(!front) return;
       const {src,edge:e,far}=front;
+      this.frontsVisible=true;
       const rad=far*Math.abs(w.p)/100+1.5/k;
       c.save(); c.clip(t.p);
       c.beginPath(); c.arc(e[0],e[1],rad,0,6.283); c.fillStyle=this.color(att); c.globalAlpha=.85; c.fill(); c.globalAlpha=1;
@@ -2413,7 +2496,7 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
     c.beginPath(); c.arc(0,0,r*.93,0,Math.PI*2);
     c.strokeStyle='#fff8cc'; c.lineWidth=(.7+flash*1.8)/k; c.stroke();
     // Нагретая колонна и клубы дыма поднимаются относительно эпицентра.
-    const rise=1-(1-u)**4, height=size*.6*rise, cap=size*(.08+.2*rise);
+    const rise=1-(1-u)**4, height=size*.6*rise, cap=size*(.08+.21*rise);
     for(let i=0;i<5;i++){
       const py=-height*i/5, width=cap*(.32+.09*Math.cos(i*1.7+u*6));
       stamp(c,s.smoke,0,py,width*1.45,width*1.7,fade*rise);
@@ -2423,10 +2506,20 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
       const angle=i*2.4+.25*u;
       const px=Math.cos(angle)*cap*.79,py=-height+Math.sin(angle)*cap*.33;
       const width=cap*(.49+.12*Math.sin(i*8+u*8));
-      stamp(c,s.smoke,px,py,width*1.24,width,Math.min(1,u*5)*fade);
-      stamp(c,s.fire,px,py+width*.24,width,width*.8,fade**2.3);
+      stamp(c,s.smoke,px,py,width*1.34,width*1.16,Math.min(1,u*6)*fade);
+      stamp(c,s.fire,px,py+width*.24,width*1.12,width*.91,fade**2);
     }
+    stamp(c,s.heat,0,-height*.93,cap*1.9,cap,fade**2*.68);
     stamp(c,s.flare,0,-height*.9,cap*1.3,cap*.8,fade**3);
+    if(u<.45){
+      c.beginPath();
+      for(let i=1;i<=26;i++){
+        const angle=i*2.4,distance=r*(.41+.25*Math.sin(i*74));
+        const dx=Math.cos(angle)*distance,dy=Math.sin(angle)*distance;
+        c.moveTo(dx*.8,dy*.8); c.lineTo(dx,dy);
+      }
+      c.globalAlpha=(1-u/.45)**2; c.strokeStyle='#fff0a8'; c.lineWidth=1.5/k; c.stroke();
+    }
     stamp(c,s.flare,0,0,size*(.22+flash*.45),size*(.16+flash*.43),fade**2);
     stamp(c,s.flare,0,0,size*1.47,size*.07,flash);
     c.restore();
