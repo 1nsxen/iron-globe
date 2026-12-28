@@ -12,11 +12,16 @@
 :root{--bg:#0b1120;--panel:rgba(15,23,42,.94);--line:#334155;--cyan:#0ea5e9;--gold:#f59e0b;--red:#ef4444;--green:#10b981;--purple:#a855f7;--text:#f1f5f9;--muted:#94a3b8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden;position:fixed;inset:0}
-#map{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#scene,#sky,#map,#mapFx{position:fixed;inset:0;width:100%;height:100%}
+#sky,#mapFx{pointer-events:none}
+#sky{background:radial-gradient(ellipse at 46% 34%,#112c49 0%,#09182d 48%,#050c1d 85%,#040918)}
+#map{touch-action:none;cursor:grab}
+#map.pointing{cursor:pointer}
 #map:active{cursor:grabbing}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 button:disabled{opacity:.4;cursor:not-allowed}
 .box{position:fixed;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+body.moving .box{backdrop-filter:none;-webkit-backdrop-filter:none}
 .hidden{display:none!important}
 .flag{width:22px;height:16px;object-fit:cover;border-radius:2px;vertical-align:-3px;margin-right:6px;box-shadow:0 1px 3px rgba(0,0,0,.6)}
 #hud{top:max(8px,env(safe-area-inset-top));left:8px;right:8px;max-width:640px;margin:0 auto;padding:8px 10px;z-index:20}
@@ -149,6 +154,18 @@ button:focus-visible{outline:2px solid var(--gold)}
  box-shadow:0 24px 65px #020713b3;
 }
 #card:focus{outline:none}
+#modal.impact{
+ align-items:flex-end;
+ background:linear-gradient(transparent 35%,#030b1e55 75%,#030b1eaa);
+ backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+#modal.impact #card{max-width:365px;padding:14px}
+#modal.impact #card h2{font-size:18px;margin-bottom:6px}
+#modal.impact #card p{margin:6px 0 9px}
+@media(min-width:820px),(orientation:landscape) and (max-height:540px){
+ #modal.impact{justify-content:flex-end}
+ #modal.impact #card{width:min(365px,42vw)}
+}
 #body,#card{overscroll-behavior:contain}
 #res{border-top:1px solid #8ab3de26;padding-top:5px;font-variant-numeric:tabular-nums}
 #res>div{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -190,7 +207,11 @@ button:focus-visible{outline:2px solid var(--gold)}
 </style>
 </head>
 <body>
-<canvas id="map"></canvas>
+<div id="scene">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <canvas id="map"></canvas>
+  <canvas id="mapFx" aria-hidden="true"></canvas>
+</div>
 
 <div id="hud" class="box hidden">
   <div class="row">
@@ -630,34 +651,309 @@ const flag = iso => (!iso||iso==='xx') ? '🌐 ' : `<img class="flag" src="https
 const rnd = (a,b) => a+Math.random()*(b-a);
 const pairKey = (a,b) => a<b ? a+'|'+b : b+'|'+a;
 
+/* ---------- Геометрия карты. Данные атласа готовятся один раз. ---------- */
+const RAD=Math.PI/180;
+const MAP_FONT='700 12px "Segoe UI", Roboto, Arial, sans-serif';
+const MAP_COLORS=[
+  '#247fc6','#198e96','#735dcb','#cc526e','#1d9b77','#b054ac',
+  '#4866c4','#d97656','#278eb7','#5977d7','#239eae','#c14987',
+  '#8b5ebc','#28935e','#e4a348','#388fa0','#4985d9','#368868'
+];
+function assignColors(countries){
+  // Выбираем для соседей разные оттенки, независимо от текущей проекции.
+  const palette=MAP_COLORS.map(color=>d3.rgb(color));
+  const fixed={Russia:9,China:3,India:14,Brazil:4,Canada:3,'United States of America':0,
+    Australia:7,Greenland:1,France:6,Argentina:8,Japan:11};
+  for(const t of countries){
+    const neighbors=t.adj.map(id=>game.T[id].swatch).filter(Boolean);
+    const start=Math.floor(t.hue/360*palette.length);
+    let best=start,score=-1;
+    for(let i=0;i<palette.length;i++){
+      const index=(start+i)%palette.length, c=palette[index];
+      let distance=1;
+      for(const n of neighbors){
+        const contrast=(c.r-n.r)**2+1.4*(c.g-n.g)**2+(c.b-n.b)**2;
+        distance=Math.min(distance,contrast/10500);
+      }
+      if(distance>score){ best=index; score=distance; }
+      if(score>=1) break;
+    }
+    const index=fixed[t.id]??best;
+    t.color=MAP_COLORS[index]; t.swatch=palette[index];
+  }
+}
+
+function unitVector(point){
+  const lon=point[0]*RAD, lat=point[1]*RAD, r=Math.cos(lat);
+  return [r*Math.cos(lon),r*Math.sin(lon),Math.sin(lat)];
+}
+
+// Сфера единичного радиуса. Длинные дуги делим до проекции, включая границы.
+function sphericalLine(points){
+  const data=[];
+  let prev;
+  for(const point of points){
+    const v=unitVector(point);
+    if(prev){
+      const dx=v[0]-prev[0],dy=v[1]-prev[1],dz=v[2]-prev[2];
+      const steps=Math.ceil(Math.sqrt(dx*dx+dy*dy+dz*dz)/.032);
+      for(let j=1;j<steps;j++){
+        const x=prev[0]+dx*j/steps,y=prev[1]+dy*j/steps,z=prev[2]+dz*j/steps;
+        const length=Math.hypot(x,y,z);
+        data.push(x/length,y/length,z/length);
+      }
+    }
+    data.push(...v);
+    prev=v;
+  }
+  return new Float64Array(data);
+}
+
+function preparePolygon(coords){
+  const geometry={type:'Polygon',coordinates:coords};
+  const center=unitVector(d3.geoCentroid(geometry));
+  const rings=coords.map(sphericalLine);
+  let radius=0;
+  const outer=rings[0];
+  for(let i=0;i<outer.length;i+=3){
+    const dx=outer[i]-center[0],dy=outer[i+1]-center[1],dz=outer[i+2]-center[2];
+    radius=Math.max(radius,dx*dx+dy*dy+dz*dz);
+  }
+  return {geometry,center,rings,radius:Math.sqrt(radius)+.0002};
+}
+
+// Та же ортографическая проекция D3 без повторной тригонометрии для каждой вершины.
+// Точное обрезание полигонов на горизонте оставляем D3.
+class GlobeView {
+  constructor(projection){
+    this.path=d3.geoPath(projection);
+    this.scale=projection.scale();
+    [this.ox,this.oy]=projection.translate();
+    const [lon,lat]=projection.rotate();
+    this.sin=Math.sin(lon*RAD); this.cos=Math.cos(lon*RAD);
+    this.tilt=Math.sin(lat*RAD); this.up=Math.cos(lat*RAD);
+  }
+  depth(v){
+    return (v[0]*this.cos-v[1]*this.sin)*this.up-v[2]*this.tilt;
+  }
+  place(t){
+    const [x,y,z]=t.vector, front=x*this.cos-y*this.sin;
+    t.x=this.ox+this.scale*(x*this.sin+y*this.cos);
+    t.y=this.oy-this.scale*(z*this.up+front*this.tilt);
+    t.depth=front*this.up-z*this.tilt;
+    t.vis=t.depth>Math.cos(1.5);
+  }
+  polygon(part,t){
+    const depth=this.depth(part.center);
+    if(depth < -part.radius) return;
+    // У вытянутого острова описанная сфера может пересекать горизонт,
+    // хотя сам остров уже скрыт или целиком виден.
+    if(depth<part.radius){
+      const ring=part.rings[0];
+      let front=false,back=false;
+      for(let i=0;i<ring.length;i+=3){
+        const z=(ring[i]*this.cos-ring[i+1]*this.sin)*this.up-ring[i+2]*this.tilt;
+        if(z<0) back=true; else front=true;
+        if(front&&back) break;
+      }
+      if(!front) return;
+      if(back){
+        if(!t.p) t.p=new Path2D();
+        this.path.context(t.p)(part.geometry);
+        if(t.vis&&part===t.principal) t.b=this.path.bounds(part.geometry);
+        return;
+      }
+    }
+    if(!t.p) t.p=new Path2D();
+    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+    for(const ring of part.rings){
+      for(let i=0;i<ring.length;i+=3){
+        const x=ring[i],y=ring[i+1],z=ring[i+2];
+        const px=this.ox+this.scale*(x*this.sin+y*this.cos);
+        const py=this.oy-this.scale*(z*this.up+(x*this.cos-y*this.sin)*this.tilt);
+        if(!i) t.p.moveTo(px,py); else t.p.lineTo(px,py);
+        if(px<left) left=px;
+        if(px>right) right=px;
+        if(py<top) top=py;
+        if(py>bottom) bottom=py;
+      }
+      t.p.closePath();
+    }
+    if(part===t.principal) t.b=[[left,top],[right,bottom]];
+  }
+  lines(lines){
+    const path=new Path2D();
+    for(const line of lines){
+      let prevX,prevY,prevZ;
+      for(let i=0;i<line.length;i+=3){
+        const x=line[i],y=line[i+1],z=line[i+2], front=x*this.cos-y*this.sin;
+        const depth=front*this.up-z*this.tilt;
+        if(depth<0&&prevZ<0){ prevZ=depth; continue; }
+        const px=this.ox+this.scale*(x*this.sin+y*this.cos);
+        const py=this.oy-this.scale*(z*this.up+front*this.tilt);
+        if(i&&(depth<0)!==(prevZ<0)){
+          // На выходе с обратной стороны предыдущая точка могла быть пропущена.
+          if(prevZ<0){
+            const a=line[i-3],b=line[i-2],c=line[i-1];
+            prevX=this.ox+this.scale*(a*this.sin+b*this.cos);
+            prevY=this.oy-this.scale*(c*this.up+(a*this.cos-b*this.sin)*this.tilt);
+          }
+          const f=depth/(depth-prevZ);
+          const edgeX=px+(prevX-px)*f, edgeY=py+(prevY-py)*f;
+          if(depth<0) path.lineTo(edgeX,edgeY); else path.moveTo(edgeX,edgeY);
+        }
+        if(depth>=0){
+          if(i) path.lineTo(px,py); else path.moveTo(px,py);
+        }
+        prevX=px; prevY=py; prevZ=depth;
+      }
+    }
+    return path;
+  }
+}
+
+function canvasPath(projection,geometry){
+  const path=new Path2D();
+  d3.geoPath(projection,path)(geometry);
+  return path;
+}
+
+function stops(gradient,colors){
+  for(const [offset,color] of colors) gradient.addColorStop(offset,color);
+  return gradient;
+}
+
+function mapPaint(ctx,sky,projection,globe){
+  const [x,y]=projection.translate(),r=projection.scale()*(globe?1:2.7);
+  const tile=document.createElement('canvas');
+  tile.width=733; tile.height=601;
+  const space=tile.getContext('2d');
+  let seed=793;
+  const next=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
+  for(let i=0;i<232;i++){
+    const size=i%11===0?1.45:.85;
+    space.fillStyle=i%11===0?'#d5f5ff91':'#9aceff45';
+    space.fillRect(next()*tile.width,next()*tile.height,size,size);
+  }
+  const stars=sky.createPattern(tile,'repeat');
+  const ocean=stops(sky.createRadialGradient(x-r*.36,y-r*.46,0,x,y,r*1.12),[
+    [0,'#136389'],[.29,'#0d4875'],[.62,'#0a315e'],[.9,'#071f45'],[1,'#051532']
+  ]);
+  const light=stops(ctx.createLinearGradient(x-r*.3,y-r*.85,x+r*.4,y+r),[
+    [0,'#affbff24'],[.41,'#97dfff05'],[1,'#050c3b46']
+  ]);
+  if(!globe) return {stars,ocean,light};
+  const outer=stops(sky.createRadialGradient(x,y,r*.994,x,y,r*1.22),[
+    [0,'#a5f7ff'],[.036,'#5fdfffba'],[.095,'#33adff72'],[.27,'#248dff35'],[.6,'#1b7afa0c'],[1,'#1469df00']
+  ]);
+  const limb=stops(ctx.createRadialGradient(x,y,r*.68,x,y,r),[
+    [0,'#03112b00'],[.58,'#0313302c'],[.83,'#06244b4b'],[.94,'#3a9ff03b'],[1,'#95eaffaf']
+  ]);
+  return {stars,ocean,light,outer,limb};
+}
+
+function strokePath(c,path,color,width){
+  c.strokeStyle=color; c.lineWidth=width; c.stroke(path);
+}
+
+function clearCanvas(c){
+  c.setTransform(1,0,0,1,0,0);
+  c.clearRect(0,0,c.canvas.width,c.canvas.height);
+}
+
+function visibleAt(t,bounds){
+  if(!t.b||t.parts.length>1) return true;
+  return t.b[1][0]>=bounds.left&&t.b[0][0]<=bounds.right&&
+    t.b[1][1]>=bounds.top&&t.b[0][1]<=bounds.bottom;
+}
+
+// Растровые заготовки маленькие и общие для всех ракет и взрывов.
+function makeEffectSprites(){
+  const swords=document.createElement('canvas');
+  swords.width=swords.height=44;
+  const icon=swords.getContext('2d');
+  icon.font='28px sans-serif'; icon.textAlign='center'; icon.textBaseline='middle';
+  icon.fillText('⚔️',22,22);
+  const sprite=(size,colors)=>{
+    const image=document.createElement('canvas'), r=size/2;
+    image.width=image.height=size;
+    const c=image.getContext('2d');
+    c.fillStyle=stops(c.createRadialGradient(r,r,0,r,r,r),colors);
+    c.fillRect(0,0,size,size);
+    return image;
+  };
+  return {
+    swords,
+    flare:sprite(128,[[0,'#ffffff'],[.11,'#fff9c8'],[.26,'#ffda79e3'],[.59,'#ff843648'],[1,'#ff531300']]),
+    heat:sprite(256,[[0,'#fffbe4'],[.18,'#fff2ab'],[.37,'#ffad33da'],[.56,'#ff621d8f'],[.8,'#ff422532'],[1,'#ff5c3400']]),
+    fire:sprite(96,[[0,'#fff9c4'],[.35,'#ffce55fd'],[.62,'#ff841af2'],[.81,'#fa471478'],[1,'#eb321000']]),
+    smoke:sprite(96,[[0,'#232439f5'],[.55,'#512e34d9'],[.76,'#993c2761'],[1,'#ff7a2100']]),
+    shock:sprite(512,[[0,'#ffc98c00'],[.72,'#ffb65705'],[.87,'#ffa24c3a'],[.915,'#ffe6ad8e'],[.93,'#fffffbe3'],[.94,'#a8f8ff70'],[1,'#7ddfff00']])
+  };
+}
+
+function stamp(c,sprite,x,y,rx,ry,alpha){
+  if(alpha<=0||rx<=0||ry<=0) return;
+  c.globalAlpha=Math.min(alpha,1);
+  c.drawImage(sprite,x-rx,y-ry,2*rx,2*ry);
+}
+
+function flightPath(from,to){
+  const route=d3.geoInterpolate(from.center,to.center);
+  const points=Array.from({length:65},(_,i)=>{
+    const coords=route(i/64);
+    return {coords,vector:unitVector(coords)};
+  });
+  return {points,distance:route.distance};
+}
+
 /* ================= ИГРА ================= */
 const game = {
   T:{}, ids:[], N:{}, rel:{}, pact:{}, ally:{}, truce:{}, wars:[], quests:[], qHist:[],
   player:null, sel:null, day:0, speed:0, diff:'normal', tab:'eco', qty:1,
-  over:false, acc:0, last:0, fx:[], shake:0, modalQ:[], modalOpen:false, ready:false, flags:{}, mapVersion:0, lastFrame:'',
+  over:false, acc:0, last:0, fx:[], shake:0, modalQ:[], modalOpen:false, ready:false, flags:{}, mapVersion:0,
+  hover:new Map(), pointer:null, hoverId:null, labelsDirty:true, fronts:new WeakMap(),
   coal:null, coalWait:0, chain:[], evLog:[], tipDone:false, tipOpen:false, tipStep:0,
 
   /* ---------- запуск ---------- */
   init(){
     this.cv=$('map'); this.ctx=this.cv.getContext('2d');
+    this.fxCtx=$('mapFx').getContext('2d');
+    this.sky=$('sky').getContext('2d');
+    this.effects=makeEffectSprites();
+    this.reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
     this.tr=d3.zoomIdentity;
     this.globe=true; this.rot=[-30,-30]; let last=null;
-const pt=e=>e&&(e.touches?(e.touches.length===1?e.touches[0]:null):e.type==='mousemove'||e.type==='mousedown'?e:null);
-this.zoom=d3.zoom().scaleExtent([.8,16]).clickDistance(8)
-.on('start',e=>{ const p=pt(e.sourceEvent); last=p&&[p.clientX,p.clientY]; if(e.sourceEvent) d3.select(this.cv).interrupt('spin'); })
-.on('zoom',e=>{
-if(!this.globe){ this.tr=e.transform; return; }
-const k=e.transform.k, p=pt(e.sourceEvent);
-if(p&&last){ const f=57.3/(this.proj.scale()*k); this.rot=[this.rot[0]+(p.clientX-last[0])*f, Math.max(-80,Math.min(80,this.rot[1]-(p.clientY-last[1])*f))]; this.dirty=true; }
-last=p&&[p.clientX,p.clientY];
-this.tr=d3.zoomIdentity.translate(this.W/2*(1-k),this.H/2*(1-k)).scale(k); this.cv.__zoom=this.tr;
-});
-$('globeBtn').onclick=()=>{
+    const pt=e=>e&&(e.touches?(e.touches.length===1?e.touches[0]:null):e.type==='mousemove'||e.type==='mousedown'?e:null);
+    this.zoom=d3.zoom().scaleExtent([.8,16]).clickDistance(8)
+      .on('start',e=>{
+        const p=pt(e.sourceEvent); last=p&&[p.clientX,p.clientY];
+        if(e.sourceEvent){ d3.select(this.cv).interrupt('spin'); this.pointer=null; }
+      })
+      .on('zoom',e=>{
+        if(!this.globe){ this.tr=e.transform; return; }
+        const k=e.transform.k, p=pt(e.sourceEvent);
+        if(p&&last){
+          const f=57.3/(this.proj.scale()*k);
+          this.rot=[this.rot[0]+(p.clientX-last[0])*f, Math.max(-80,Math.min(80,this.rot[1]-(p.clientY-last[1])*f))];
+          this.dirty=true;
+        }
+        last=p&&[p.clientX,p.clientY];
+        this.tr=d3.zoomIdentity.translate(this.W/2*(1-k),this.H/2*(1-k)).scale(k);
+        this.cv.__zoom=this.tr;
+      });
+    $('globeBtn').onclick=()=>{
       if(!this.ready) return;
       SFX.click(); this.globe=!this.globe; this.layout(); this.labelMapButton();
     };
     d3.select(this.cv).call(this.zoom).on('dblclick.zoom',null);
     this.cv.addEventListener('click',e=>this.onMapClick(e));
+    this.cv.addEventListener('pointermove',e=>{
+      this.pointer=e.pointerType==='mouse'&&!e.buttons?d3.pointer(e,this.cv):null;
+    },{passive:true});
+    for(const event of ['pointerdown','pointerleave','pointercancel']){
+      this.cv.addEventListener(event,()=>{this.pointer=null},{passive:true});
+    }
     window.addEventListener('resize',()=>{ clearTimeout(this.rz); this.rz=setTimeout(()=>{
       if(!this.ready) return; const k=this.tr.k, g=this.proj.invert(this.tr.invert([this.W/2,this.H/2])); this.layout();
       if(g){ const p=this.proj(g); d3.select(this.cv).call(this.zoom.transform,d3.zoomIdentity.translate(this.W/2-p[0]*k,this.H/2-p[1]*k).scale(k)); }
@@ -690,6 +986,19 @@ $('globeBtn').onclick=()=>{
           inc:mj?mj[1]:Math.floor(12+size*60), sciInc:mj?mj[7]:Math.floor(1+size*3), owner:id, unrest:0};
         this.ids.push(id);
       });
+      this.bySize=this.ids.map(id=>this.T[id]).sort((a,b)=>b.size-a.size);
+      assignColors(this.bySize);
+      for(const t of this.bySize){
+        const geometry=t.f.geometry;
+        const polygons=geometry.type==='MultiPolygon'?geometry.coordinates:[geometry.coordinates];
+        t.parts=polygons.map(preparePolygon);
+        t.principal=t.parts.find(p=>p.geometry.coordinates===t.main.coordinates);
+        t.vector=unitVector(t.center);
+      }
+      this.graticule=d3.geoGraticule().step([15,15]).precision(1.8)();
+      this.gridLines=this.graticule.coordinates.map(sphericalLine);
+      const coast=topojson.mesh(data,data.objects.countries,(a,b)=>a===b&&!!this.T[a.properties.name]);
+      this.coast={geometry:coast,lines:coast.coordinates.map(sphericalLine)};
       // морские "соседи": близкие страны и острова
       this.ids.forEach(a=>this.ids.forEach(b=>{
         if(a===b) return; const d=d3.geoDistance(this.T[a].center,this.T[b].center);
@@ -711,6 +1020,7 @@ $('globeBtn').onclick=()=>{
     this.N={}; this.rel={}; this.pact={}; this.ally={}; this.truce={}; this.wars=[]; this.quests=[]; this.qHist=[]; this.fx=[];
     this.day=0; this.player=null; this.sel=null; this.over=false; this.speed=0; this.modalQ=[];
     this.pendingEvent=null; this.rich=false; this.qty=1; this.shake=0;
+    $('scene').style.transform='';
     this.mapVersion++; this.borderMeshes=null; this.coal=null; this.coalWait=0; this.chain=[]; this.evLog=[]; this.tipOpen=false;
     this.ids.forEach(id=>{
       const t=this.T[id], m=MAJORS[id]; t.owner=id; t.unrest=0; t.rv=0;
@@ -733,34 +1043,61 @@ $('globeBtn').onclick=()=>{
 
   layout(){
     d3.select(this.cv).interrupt().interrupt('spin');
-    this.W=innerWidth; this.H=innerHeight; this.dpr=Math.min(devicePixelRatio||1,2);
-    this.cv.width=this.W*this.dpr; this.cv.height=this.H*this.dpr;
+    this.W=innerWidth; this.H=innerHeight;
+    this.dpr=Math.min(devicePixelRatio||1,2,Math.sqrt(3600000/(this.W*this.H)));
+    this.setMapScale(this.dpr);
+    for(const c of [this.fxCtx,this.sky]){
+      const scale=c===this.sky?Math.min(1.25,this.dpr):this.dpr;
+      c.canvas.width=Math.round(this.W*scale); c.canvas.height=Math.round(this.H*scale);
+    }
     const margin=Math.min(60,this.H*.2);
     this.proj=(this.globe?d3.geoOrthographic().rotate(this.rot):d3.geoNaturalEarth1())
-.fitExtent([[10,margin],[this.W-10,this.H-margin]],this.globe?{type:'Sphere'}:this.fc);
-const gp=this.project();
-this.bySize=this.ids.map(id=>this.T[id]).sort((a,b)=>b.size-a.size);
-    const b=gp.bounds(this.fc), mh=b[1][1]-b[0][1];
-    const k=this.globe?1:Math.max(1,Math.min(3.5,this.H*.55/mh)); // на телефоне сразу крупнее
+      .precision(.2).fitExtent([[10,margin],[this.W-10,this.H-margin]],this.globe?{type:'Sphere'}:this.fc);
+    this.sphere=new Path2D();
+    if(this.globe) this.sphere.arc(...this.proj.translate(),this.proj.scale(),0,Math.PI*2);
+    else this.sphere=canvasPath(this.proj,{type:'Sphere'});
+    this.paint=mapPaint(this.ctx,this.sky,this.proj,this.globe);
+    this.hover.clear(); this.pointer=null; this.hoverId=null; this.cv.classList.remove('pointing');
+    this.lastTransform=null; this.skyTransform=null; this.lastPointer=null; this.labelsDirty=true;
+    this.project();
+    let k=1;
+    if(!this.globe){
+      const b=d3.geoPath(this.proj).bounds(this.fc);
+      k=Math.max(1,Math.min(3.5,this.H*.55/(b[1][1]-b[0][1])));
+    }
     d3.select(this.cv).call(this.zoom.transform,d3.zoomIdentity.translate(this.W/2*(1-k),this.H/2*(1-k)).scale(k));
     this.zoom.translateExtent([[-this.W*.3,-this.H*.3],[this.W*1.3,this.H*1.3]]);
   },
 
-project(){
-if(this.globe) this.proj.rotate(this.rot);
-const gp=d3.geoPath(this.proj), front=[-this.rot[0],-this.rot[1]], R=this.proj.scale(), [ox,oy]=this.proj.translate();
-// точки с обратной стороны прижимаются к краю диска
-const xy=(c,vis)=>{ const p=this.proj(c); if(vis) return p; const d=Math.hypot(p[0]-ox,p[1]-oy)||1; return [ox+(p[0]-ox)*R/d,oy+(p[1]-oy)*R/d]; };
-const see=c=>!this.globe||d3.geoDistance(c,front)<1.5;
-this.sphere=this.globe?new Path2D(gp({type:'Sphere'})):null;
-this.grid=this.globe?new Path2D(gp(d3.geoGraticule10())):null;
-this.ids.forEach(id=>{
-const t=this.T[id]; t.vis=see(t.center); t.p=new Path2D(gp(t.f)||''); [t.x,t.y]=xy(t.center,t.vis); t.b=gp.bounds(t.main);
-const g=t.main; t.pts=g.type==='Polygon'?g.coordinates[0].map(c=>xy(c,see(c))):[];
-if(!t.pts.length) t.pts=[[t.x,t.y]];
-});
-this.dirty=false; this.borderKey=null; this.mapVersion++; return gp;
-},
+  setMapScale(scale){
+    this.mapScale=scale;
+    this.cv.width=Math.round(this.W*scale);
+    this.cv.height=Math.round(this.H*scale);
+  },
+
+  project(){
+    if(this.globe) this.proj.rotate(this.rot);
+    const view=this.globe?new GlobeView(this.proj):null;
+    const gp=d3.geoPath(this.proj);
+    this.view=view;
+    this.visible=[];
+    for(const id of this.ids){
+      const t=this.T[id];
+      if(view){
+        view.place(t);
+        t.p=null; t.b=null;
+        for(const part of t.parts) view.polygon(part,t);
+      }else{
+        t.vis=true; t.depth=1;
+        [t.x,t.y]=this.proj(t.center);
+        t.b=gp.bounds(t.main); t.p=canvasPath(this.proj,t.f);
+      }
+      if(t.p) this.visible.push(t);
+    }
+    this.grid=view?view.lines(this.gridLines):canvasPath(this.proj,this.graticule);
+    this.shore=view?view.lines(this.coast.lines):canvasPath(this.proj,this.coast.geometry);
+    this.dirty=false; this.bordersDirty=true; this.terrainDirty=true; this.labelsDirty=true;
+  },
 
 flyTo(id){
     const t=this.T[id]; if(!t) return;
@@ -922,17 +1259,19 @@ const size=Math.max(t.b[1][0]-t.b[0][0],t.b[1][1]-t.b[0][1],8);
     this.ids.forEach(o=>{ if(o!==from&&o!==to&&this.N[o].alive) this.addRel(from,o,-20) });
     const after=[this.power(to),this.N[to].fac,this.N[to].gold];
     const report=()=>{ if(from!==this.player&&to!==this.player) return;
-      this.modal({color:'var(--purple)',title:L(blocked?'blocked':'nuke_rep'),
+      this.modal({impact:!blocked,color:'var(--purple)',title:L(blocked?'blocked':'nuke_rep'),
         html:`<p>${this.tag(to)}</p>`+(blocked?'':`<p>⚔️ ${fmt(before[0])} → ${fmt(after[0])}<br>🏭 ${before[1]} → ${after[1]}<br>🪙 ${fmt(before[2])} → ${fmt(after[2])}</p><p class="note">${L('nuke_after')}</p>`),
         buttons:[{t:L('close')}]}); };
-    this.fx.push({type:'missile',x1:s.x,y1:s.y,x2:e.x,y2:e.y,t:0,dur:1.8,done:()=>{
+    this.fx.push({type:'missile',route:flightPath(s,e),t:0,dur:1.8,done:()=>{
       if(blocked){
-        this.burst(e.x,e.y,'#38bdf8',30);
+        this.burst(e,'#73eaff',30);
         if(involved){ this.toast(L('blocked')); SFX.capture(); report(); }
         return;
       }
-      this.fx.push({type:'blast',x:e.x,y:e.y,t:0,dur:2.4});
-      this.burst(e.x,e.y,'#fbbf24',60); this.shake=18; if(involved){ SFX.boom(); report(); }
+      this.fx.push({type:'blast',at:e,t:0,dur:2.4});
+      this.burst(e,'#ffdf88',60);
+      if(this.onScreen(e)&&!this.reduceMotion.matches) this.shake=6;
+      if(involved){ SFX.boom(); report(); }
     }});
     // ответный удар
     const war=this.warBetween(from,to);
@@ -1015,7 +1354,7 @@ this.ids.forEach(id=>{ const t=this.T[id]; if(t.unrest>0) t.unrest=Math.max(0,t.
     if(!t||t.owner!==lose) return;
     t.owner=win; this.mapVersion++; this.borderMeshes=null; t.unrest=1; t.rv=0;
     if(w){ this.warStat(w).got.push([land,this.side(w,win)]); this.addLoss(w,lose,this.power(lose)*(this.lands(lose).length?.15:1)); }
-    this.burst(t.x,t.y,this.color(win),45); this.fx.push({type:'ring',x:t.x,y:t.y,t:0,dur:1.2});
+    this.burst(t,this.color(win),45); this.fx.push({type:'ring',at:t,t:0,dur:1.2});
     const mine=win===this.player||lose===this.player;
     if(mine) SFX.capture();
     const rest=this.lands(lose);
@@ -1059,10 +1398,11 @@ this.ids.forEach(id=>{ const t=this.T[id]; if(t.unrest>0) t.unrest=Math.max(0,t.
     let budget=n.gold*(atWar?.6:.5);
     const facCost=this.facCost(id);
     if(!atWar&&budget>facCost&&n.fac<15&&Math.random()<.5){ n.gold-=facCost; budget-=facCost; n.fac++; }
-    if(!noBuy&&this.upkeep(id)<this.income(id)*(atWar?.6:.45)){
+    const spare=noBuy?0:this.income(id)*(atWar?.6:.45)-this.upkeep(id);
+    if(spare>0){
       const u=Math.random(); const key=u<.4?'inf':u<.75?'arm':'air';
       // не закупаемся сверх того, что экономика способна содержать
-      const room=(this.income(id)*(atWar?.6:.45)-this.upkeep(id))/.006/UNITS[key].p;
+      const room=spare/.006/UNITS[key].p;
       const q=Math.floor(Math.min(budget*.7/UNITS[key].c,room+1));
       if(q>0){ n[key]+=q; n.gold-=q*UNITS[key].c; }
     }
@@ -1474,7 +1814,7 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
 
 /* ---------- интерфейс ---------- */
   tag(id){ const t=this.T[id]; return flag(t.iso)+t.name },
-  color(owner){ return `hsl(${this.T[owner].hue},${owner===this.player?75:38}%,${owner===this.player?45:31}%)` },
+  color(owner){ return this.T[owner].color },
   setSpeed(v){ this.speed=v; this.acc=0; this.renderSpeed() },
   renderSpeed(){
     const paused=!this.speed||this.modalOpen||this.tipOpen||this.over;
@@ -1545,6 +1885,7 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
         if(!this.modalOpen) this.nextModal();
         this.render() };
       c.appendChild(e); });
+    $('modal').classList.toggle('impact',!!m.impact);
     $('modal').classList.remove('hidden');
     c.scrollTop=0;
     c.focus({preventScroll:true});
@@ -1712,21 +2053,60 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
     window.addEventListener('pagehide',()=>this.save());
   },
 
-  onMapClick(e){
-    const [mx,my]=d3.pointer(e,this.cv), [x,y]=this.tr.invert([mx,my]);
-    const c=this.ctx; c.save(); c.setTransform(1,0,0,1,0,0);
-    let hit=this.ids.find(id=>c.isPointInPath(this.T[id].p,x,y));
-    c.restore();
-    if(!hit){ // маленькие страны: ближайший центр в радиусе пальца
-      hit=this.ids.filter(id=>this.T[id].vis).map(id=>[id,Math.hypot(this.T[id].x-x,this.T[id].y-y)*this.tr.k]).sort((a,b)=>a[1]-b[1])[0];
-      hit=hit&&hit[1]<16?hit[0]:null;
+  hitTest(point,snap){
+    const [x,y]=this.tr.invert(point),c=this.ctx;
+    const at={left:x,top:y,right:x,bottom:y};
+    c.save(); c.setTransform(1,0,0,1,0,0);
+    let hit=null,best=(16/this.tr.k)**2;
+    for(const t of this.visible){
+      if(visibleAt(t,at)&&c.isPointInPath(t.p,x,y)){ hit=t.id; break; }
+      if(snap&&t.vis){
+        const distance=(t.x-x)**2+(t.y-y)**2;
+        if(distance<best){hit=t.id;best=distance;}
+      }
     }
+    c.restore();
+    return hit;
+  },
+  onMapClick(e){
+    if(!this.ready) return;
+    if(this.dirty) this.project();
+    const hit=this.hitTest(d3.pointer(e,this.cv),true);
     if(hit){ SFX.click(); if(this.tab==='quests') this.tab='eco'; this.select(hit) }
   },
 
+  updateHover(dt,moved){
+    const pointer=this.modalOpen?null:this.pointer;
+    if(pointer!==this.lastPointer||moved){
+      this.lastPointer=pointer;
+      this.hoverId=pointer?this.hitTest(pointer,false):null;
+      this.cv.classList.toggle('pointing',!!this.hoverId);
+      if(this.hoverId&&!this.hover.has(this.hoverId)) this.hover.set(this.hoverId,0);
+    }
+    let changed=false;
+    for(const [id,alpha] of this.hover){
+      const next=id===this.hoverId?Math.min(1,alpha+dt*7):Math.max(0,alpha-dt*6);
+      if(next!==alpha) changed=true;
+      if(next===0&&id!==this.hoverId) this.hover.delete(id); else this.hover.set(id,next);
+    }
+    return changed;
+  },
+
   /* ---------- эффекты и отрисовка ---------- */
-  burst(x,y,color,count){ for(let i=0;i<count&&this.fx.length<600;i++){ const a=rnd(0,6.283), s=rnd(10,70)/this.tr.k; this.fx.push({type:'p',x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,color,t:0,dur:rnd(.5,1.3)}) } },
-  sparkAt(id){ const t=this.T[id]; this.burst(t.x,t.y,'#fde68a',14) },
+  onScreen(t,padding=0){
+    if(t.depth<=0) return false;
+    const {k,x,y}=this.tr, px=t.x*k+x, py=t.y*k+y;
+    return px>=-padding&&px<=this.W+padding&&py>=-padding&&py<=this.H+padding;
+  },
+  burst(at,color,count,jitter=0){
+    if(!this.onScreen(at,70)) return;
+    const x=jitter?rnd(-jitter,jitter):0,y=jitter?rnd(-jitter,jitter):0;
+    for(let i=0;i<count&&this.fx.length<600;i++){
+      const a=rnd(0,2*Math.PI), speed=rnd(20,count===60?245:90);
+      this.fx.push({type:'p',at,x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,color,t:0,dur:rnd(.5,1.3)});
+    }
+  },
+  sparkAt(id){ this.burst(this.T[id],'#fde68a',14) },
 
   loop(ts){
     const dt=Math.min(.1,(ts-(this.last||ts))/1000); this.last=ts;
@@ -1737,59 +2117,170 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
       while(this.acc>=1&&!this.modalOpen&&this.speed){ this.acc-=1; this.tick(); ran=true; this.tipTick(); if(this.tipOpen){ this.acc=0; break; } }
       if(ran&&!this.holding) this.render();
     }
-    this.draw(ts/1000,dt);
+    if(!document.hidden) this.draw(ts/1000,dt);
     requestAnimationFrame(t=>this.loop(t));
   },
 
-  // границы только между разными владельцами; пересчёт при захвате или повороте
+  // Топология меняется при захвате. Поворот требует только новой проекции дуг.
   updateBorders(){
-    const key=this.mapVersion+'|'+this.player;
-    if(key===this.borderKey) return;
-    this.borderKey=key;
-    const gp=d3.geoPath(this.proj), me=this.player;
+    const me=this.player;
     if(!this.borderMeshes||this.borderMeshes.player!==me){
       const own=g=>this.T[g.properties.name]?.owner;
-      const mesh=f=>topojson.mesh(this.topo,this.topo.objects.countries,f);
+      const mesh=filter=>{
+        const geometry=topojson.mesh(this.topo,this.topo.objects.countries,filter);
+        return {geometry,lines:geometry.coordinates.map(sphericalLine)};
+      };
       this.borderMeshes={
         player:me,
-        world:mesh((a,b)=>a===b||own(a)!==own(b)),
+        world:mesh((a,b)=>a!==b&&own(a)!==own(b)),
         mine:me?mesh((a,b)=>a===b?own(a)===me:(own(a)===me)!==(own(b)===me)):null
       };
+      this.bordersDirty=true;
     }
-    this.borderPath=new Path2D(gp(this.borderMeshes.world)||'');
-    this.myBorder=this.borderMeshes.mine?new Path2D(gp(this.borderMeshes.mine)||''):null;
+    if(!this.bordersDirty) return;
+    const make=mesh=>this.view?this.view.lines(mesh.lines):canvasPath(this.proj,mesh.geometry);
+    this.borderPath=make(this.borderMeshes.world);
+    this.myBorder=me?make(this.borderMeshes.mine):null;
+    this.bordersDirty=false;
+  },
+
+  setCamera(c,scale){
+    const {k,x,y}=this.tr;
+    c.setTransform(scale*k,0,0,scale*k,scale*x,scale*y);
+    c.lineJoin='round'; c.lineCap='round';
+  },
+
+  drawOcean(){
+    const c=this.sky, {outer,ocean}=this.paint;
+    clearCanvas(c);
+    const scale=c.canvas.width/this.W;
+    c.setTransform(scale,0,0,scale,0,0);
+    c.fillStyle=this.paint.stars; c.fillRect(0,0,this.W,this.H);
+    this.setCamera(c,scale);
+    if(outer){
+      const [x,y]=this.proj.translate(), r=this.proj.scale()*1.22;
+      c.fillStyle=outer; c.fillRect(x-r,y-r,2*r,2*r);
+    }
+    c.fillStyle=ocean; c.fill(this.sphere);
+    if(!this.globe) strokePath(c,this.sphere,'#68bde850',1/this.tr.k);
+    this.skyTransform=this.tr;
+  },
+
+  drawTerrain(){
+    const c=this.ctx, {k,x,y}=this.tr;
+    const bounds={left:(-x-6)/k,top:(-y-6)/k,right:(this.W-x+6)/k,bottom:(this.H-y+6)/k};
+    this.updateBorders();
+    clearCanvas(c);
+    this.setCamera(c,this.mapScale);
+    strokePath(c,this.grid,'#89dafa39',.68/k);
+    if(!this.moving) strokePath(c,this.shore,'#2ac9ff1c',6/k);
+    strokePath(c,this.shore,'#54dcff36',3/k);
+    for(const t of this.visible){
+      if(!visibleAt(t,bounds)) continue;
+      c.fillStyle=this.color(t.owner);
+      c.fill(t.p);
+      if(t.owner!==t.id) strokePath(c,t.p,c.fillStyle,.9/k);
+    }
+    c.fillStyle=this.paint.light; c.fill(this.sphere);
+    strokePath(c,this.borderPath,'#071934e6',1.1/k);
+    strokePath(c,this.shore,'#99edffbd',.92/k);
+    if(this.myBorder){
+      strokePath(c,this.myBorder,'#07294a9e',3.2/k);
+      strokePath(c,this.myBorder,'#56eeff',1.65/k);
+    }
+    if(this.globe){
+      c.fillStyle=this.paint.limb; c.fill(this.sphere);
+      strokePath(c,this.sphere,'#bef7fff0',1.05/k);
+    }
+    this.terrainDirty=false;
+  },
+
+  highlight(c,k){
+    c.save();
+    for(const [id,alpha] of this.hover){
+      const path=this.T[id].p;
+      if(!path||id===this.sel) continue;
+      c.globalAlpha=alpha*alpha*(3-2*alpha);
+      c.fillStyle='#d8fbff38'; c.fill(path);
+      strokePath(c,path,'#bdfbffcf',1.55/k);
+    }
+    const path=this.sel&&this.T[this.sel].p;
+    if(path){
+      c.globalAlpha=1;
+      c.fillStyle='#defaff2b'; c.fill(path);
+      strokePath(c,path,'#32dcff34',9/k);
+      strokePath(c,path,'#46ecff99',5.1/k);
+      strokePath(c,path,'#073c5df0',3.5/k);
+      strokePath(c,path,'#f6ffff',1.65/k);
+    }
+    c.restore();
   },
 
   draw(time,dt){
-    // без войн и эффектов картинка не меняется: кадр пропускаем (экономит батарею телефона)
-    if(!this.dirty&&!this.wars.length&&!this.fx.length&&this.shake<=.3){
-      const key=[this.tr.k,this.tr.x,this.tr.y,this.sel,this.player,LANG,this.W,this.H,this.mapVersion].join('|');
-      if(key===this.lastFrame) return;
-      this.lastFrame=key;
-    } else this.lastFrame='';
-    const c=this.ctx, k=this.tr.k, d=this.dpr;
-    c.setTransform(1,0,0,1,0,0); c.fillStyle='#0b1120'; c.fillRect(0,0,this.cv.width,this.cv.height);
-    let sx=0,sy=0; if(this.shake>.3){ sx=rnd(-1,1)*this.shake; sy=rnd(-1,1)*this.shake; this.shake*=Math.pow(.02,dt); }
-    c.setTransform(d*k,0,0,d*k,d*(this.tr.x+sx),d*(this.tr.y+sy));
-    c.lineJoin='round';
-if(this.dirty) this.project();
-if(this.sphere){ c.fillStyle='#10294a'; c.fill(this.sphere); c.strokeStyle='#38bdf833'; c.lineWidth=.6/k; c.stroke(this.grid); c.strokeStyle='#38bdf8aa'; c.lineWidth=2/k; c.stroke(this.sphere); }
-this.ids.forEach(id=>{ const t=this.T[id]; c.fillStyle=this.color(t.owner); c.fill(t.p);
-      c.strokeStyle=c.fillStyle; c.lineWidth=.8/k; c.stroke(t.p); }); // заливка без швов внутри державы
-    this.updateBorders();
-    c.strokeStyle='#0b1120'; c.lineWidth=1/k; c.stroke(this.borderPath);
+    const changed=this.tr!==this.lastTransform, moved=changed||this.dirty;
+    const ownership=this.paintedVersion!==this.mapVersion||this.paintedPlayer!==this.player;
+    if(this.dirty) this.project();
+    const hoverChanged=this.updateHover(dt,moved);
+    const animated=this.wars.length>0||this.fx.length>0||this.shake>.3;
+    const uiChanged=this.paintedSelection!==this.sel||this.paintedLanguage!==LANG;
+    if(moved&&this.lastTransform) this.movingUntil=time+.12;
+    const moving=time<this.movingUntil;
+    const qualityChanged=moving!==this.moving;
+    if(qualityChanged){
+      this.moving=moving; document.body.classList.toggle('moving',moving);
+      const scale=moving?Math.min(this.dpr,1):this.dpr;
+      if(scale!==this.mapScale) this.setMapScale(scale);
+      this.terrainDirty=true;
+    }
+    if(!this.skyTransform||this.skyTransform.k!==this.tr.k||(!this.globe&&changed)) this.drawOcean();
+    const repaint=moved||ownership||this.terrainDirty;
+    if(repaint) this.drawTerrain();
+    if(!repaint&&!uiChanged&&!animated&&!this.wasAnimated&&!hoverChanged&&!this.labelsDirty) return;
+    this.lastTransform=this.tr;
+    this.paintedPlayer=this.player; this.paintedVersion=this.mapVersion;
+    this.paintedSelection=this.sel; this.paintedLanguage=LANG;
+    this.wasAnimated=animated;
+    const c=this.fxCtx, k=this.tr.k;
+    clearCanvas(c);
+    this.setCamera(c,this.dpr);
+    this.drawFronts(c,k,time,dt);
+    this.highlight(c,k);
+    this.drawEffects(c,k,dt);
+    if(repaint||uiChanged||this.labelsDirty) this.layoutLabels();
+    this.drawLabels(c);
+  },
 
-    if(this.player){ c.strokeStyle='#38bdf8'; c.lineWidth=1.6/k; c.stroke(this.myBorder); }
+  frontGeometry(w,t,att){
+    let state=this.fronts.get(w);
+    if(!state||state.t!==t||state.att!==att||state.version!==this.mapVersion){
+      const near=this.lands(att).find(id=>t.adj.includes(id));
+      state={t,att,src:this.T[near||this.N[att].cap],version:this.mapVersion};
+      this.fronts.set(w,state);
+    }
+    const src=state.src;
+    if(!t.vis||!t.p||!src.vis) return null;
+    if(state.path===t.p) return state;
+    const points=t.main.coordinates[0];
+    let best=Infinity,edge=[t.x,t.y],far=9;
+    const visible=[];
+    for(const point of points){
+      if(this.view&&this.view.depth(unitVector(point))<0) continue;
+      const xy=this.proj(point);
+      const d=(xy[0]-src.x)**2+(xy[1]-src.y)**2;
+      visible.push(xy);
+      if(d<best){best=d;edge=xy;}
+    }
+    for(const p of visible) far=Math.max(far,(p[0]-edge[0])**2+(p[1]-edge[1])**2);
+    state.path=t.p; state.edge=edge; state.far=Math.sqrt(far);
+    return state;
+  },
 
-    // фронты и стрелки
+  drawFronts(c,k,time,dt){
     this.wars.forEach(w=>{
       if(!w.tA||!w.tD) this.pickTargets(w);
       const fwd=w.p>=0, att=fwd?w.a:w.d, t=this.T[fwd?w.tA:w.tD]; if(!t) return;
-      const src=this.T[this.lands(att).find(id=>t.adj.includes(id))||this.N[att].cap];
-if(!t.vis||!src.vis) return;
-// захваченная часть страны растёт от границы
-      let e=t.pts[0],best=1e9; t.pts.forEach(p=>{const q=Math.hypot(p[0]-src.x,p[1]-src.y); if(q<best){best=q;e=p}});
-      const far=Math.max(...t.pts.map(p=>Math.hypot(p[0]-e[0],p[1]-e[1])),3);
+      const front=this.frontGeometry(w,t,att); if(!front) return;
+      const {src,edge:e,far}=front;
       const rad=far*Math.abs(w.p)/100+1.5/k;
       c.save(); c.clip(t.p);
       c.beginPath(); c.arc(e[0],e[1],rad,0,6.283); c.fillStyle=this.color(att); c.globalAlpha=.85; c.fill(); c.globalAlpha=1;
@@ -1807,52 +2298,180 @@ if(!t.vis||!src.vis) return;
         c.beginPath(); c.moveTo(x-Math.cos(a-.6)*s,y-Math.sin(a-.6)*s); c.lineTo(x,y); c.lineTo(x-Math.cos(a+.6)*s,y-Math.sin(a+.6)*s);
         c.strokeStyle='#fca5a5'; c.lineWidth=2.2/k; c.stroke();
       }
-      c.font=`${14/k}px sans-serif`; c.textAlign='center'; c.textBaseline='middle';
-      c.fillText('⚔️',cx,(cy+(src.y+t.y)/2)/2);
-      if(this.speed&&!this.modalOpen&&Math.random()<dt*3) this.burst(t.x+rnd(-8,8)/k,t.y+rnd(-8,8)/k,'#fb923c',4);
+      const midY=(cy+(src.y+t.y)/2)/2;
+      c.drawImage(this.effects.swords,cx-11/k,midY-11/k,22/k,22/k);
+      if(this.speed&&!this.modalOpen&&Math.random()<dt*3) this.burst(t,'#fb923c',4,8);
     });
 
-    if(this.sel){ const t=this.T[this.sel]; c.setLineDash([]); c.strokeStyle='#fbbf24'; c.lineWidth=2.4/k; c.shadowColor='#fbbf24'; c.shadowBlur=12; c.stroke(t.p); c.shadowBlur=0; }
+  },
 
-    // флаги и названия
-    const placed=[];
-    this.bySize.forEach(t=>{
-      const cap=this.N[t.owner].cap===t.id&&this.N[t.owner].alive;
-      const wpx=(t.b[1][0]-t.b[0][0])*k; if(!t.vis||!cap||(wpx<46&&t.owner!==this.player)) return;
-      const x=t.x*k, y=t.y*k; if(placed.some(p=>Math.abs(p[0]-x)<48&&Math.abs(p[1]-y)<30)) return; placed.push([x,y]);
+  labelFor(t){
+    if(t.label&&t.label.text===t.name) return t.label;
+    this.fxCtx.font=MAP_FONT;
+    return t.label={width:this.fxCtx.measureText(t.name).width+8,text:t.name};
+  },
+
+  layoutLabels(){
+    const {k,x,y}=this.tr, labels=[];
+    const add=t=>{
+      if(!t?.vis||!t.b||!t.p) return;
+      const nation=this.N[t.owner];
+      if(!nation.alive||nation.cap!==t.id) return;
+      const focus=t.id===this.sel||t.owner===this.player;
+      const span=(t.b[1][0]-t.b[0][0])*k;
+      if(!focus&&span<40) return;
+      const px=t.x*k+x,py=t.y*k+y;
+      if(px<0||px>this.W||py<-12||py>this.H+12) return;
+      let name=focus||span>63?this.labelFor(this.T[t.owner]):null;
+      if(!focus&&name&&span<name.width*.73) name=null;
+      const half=name?name.width/2:12;
+      if(labels.some(p=>Math.abs(p.x-px)<p.half+half+4&&Math.abs(p.y-py)<34)) return;
       const iso=this.T[t.owner].iso;
-      if(!this.flags[iso]&&iso!=='xx'){ this.flags[iso]=new Image(); this.flags[iso].onload=()=>{this.lastFrame=''}; this.flags[iso].src=`https://flagcdn.com/w40/${iso}.png`; }
-      const img=this.flags[iso];
-      if(img&&img.complete&&img.naturalWidth) c.drawImage(img,t.x-10/k,t.y-13/k,20/k,13/k);
-      if(wpx>70){ c.font=`700 ${11/k}px sans-serif`; c.textAlign='center'; c.textBaseline='top'; c.lineWidth=3/k; c.strokeStyle='#0b1120cc';
-        const name=this.T[t.owner].name; c.strokeText(name,t.x,t.y+3/k); c.fillStyle='#f1f5f9'; c.fillText(name,t.x,t.y+3/k); }
-    });
+      if(!this.flags[iso]&&iso!=='xx'){
+        const img=this.flags[iso]=new Image();
+        img.onload=()=>{this.labelsDirty=true};
+        img.src='https://flagcdn.com/w40/'+iso+'.png';
+      }
+      labels.push({x:px,y:py,half,name,img:this.flags[iso]});
+    };
+    const chosen=this.sel&&this.T[this.sel], capital=this.player&&this.T[this.N[this.player].cap];
+    add(chosen);
+    if(capital!==chosen) add(capital);
+    for(const t of this.bySize) if(t!==chosen&&t!==capital) add(t);
+    this.labels=labels; this.labelsDirty=false;
+  },
 
-    // эффекты
+  drawLabels(c){
+    const scale=this.dpr;
+    c.setTransform(scale,0,0,scale,0,0);
+    c.font=MAP_FONT; c.textAlign='center'; c.textBaseline='middle'; c.lineJoin='round';
+    c.strokeStyle='#031329ef'; c.lineWidth=2.9;
+    for(const p of this.labels){
+      const x=Math.round(p.x*scale)/scale, y=Math.round(p.y*scale)/scale;
+      const flag=p.img&&p.img.complete&&p.img.naturalWidth;
+      if(flag){
+        const top=p.name?y-15:y-7;
+        c.fillStyle='#041229ab'; c.fillRect(x-11,top-1,22,16);
+        c.drawImage(p.img,x-10,top,20,14);
+      }
+      if(p.name){
+        const baseline=flag?y+10:y;
+        c.strokeText(p.name.text,x,baseline);
+        c.fillStyle='#f4fbff';
+        c.fillText(p.name.text,x,baseline);
+      }
+    }
+  },
+
+  // Координаты привязаны к поверхности. Поворот и смена проекции не сбивают ракету.
+  drawMissile(c,k,route,u){
+    const {points,distance}=route, sprites=this.effects;
+    const lift=Math.min(98,18+this.proj.scale()*k*distance*.28)/k;
+    const position=u*(points.length-1);
+    const sample=index=>{
+      const point=points[index];
+      if(this.view&&this.view.depth(point.vector)<0) return null;
+      const [x,y]=this.proj(point.coords);
+      return [x,y-lift*Math.sin(index*Math.PI/(points.length-1))];
+    };
+    const head=Math.floor(position),last=sample(head), next=sample(Math.min(head+1,points.length-1));
+    const path=new Path2D();
+    let prev=null,tip=null;
+    const wrapLimit=this.proj.scale()*2.5;
+    for(let i=Math.max(0,head-18);i<=head;i++){
+      const p=sample(i);
+      if(p){
+        if(!prev||Math.abs(p[0]-prev[0])>wrapLimit) path.moveTo(...p);
+        else path.lineTo(...p);
+      }
+      prev=p;
+    }
+    if(last&&next&&Math.abs(next[0]-last[0])<=wrapLimit){
+      const f=position-head;
+      tip=[last[0]+f*(next[0]-last[0]),last[1]+f*(next[1]-last[1])];
+      path.lineTo(...tip);
+    }
+    strokePath(c,path,'#ff651747',6/k);
+    strokePath(c,path,'#ffc046de',2.4/k);
+    strokePath(c,path,'#fff8d6',.95/k);
+    if(tip) stamp(c,sprites.flare,tip[0],tip[1],15/k,15/k,1);
+  },
+
+  drawBlast(c,k,at,u){
+    const s=this.effects, fade=1-u, flash=Math.max(0,1-7*u);
+    const size=Math.min(Math.min(this.W,this.H)*.48,125*Math.sqrt(k))/k;
+    const r=size*(1-fade**3);
+    c.save(); c.translate(at.x,at.y);
+    // Световой импульс и две расходящиеся волны давления.
+    stamp(c,s.heat,0,0,size*(.33+u),size*(.33+u),fade*fade);
+    stamp(c,s.shock,0,0,r,r,fade**1.25);
+    if(u>.09){
+      const inner=size*.78*(1-((1-u)/.91)**3);
+      stamp(c,s.shock,0,0,inner,inner,.6*fade);
+    }
+    c.globalAlpha=fade*fade;
+    c.beginPath(); c.arc(0,0,r*.93,0,Math.PI*2);
+    c.strokeStyle='#fff8cc'; c.lineWidth=(.7+flash*1.8)/k; c.stroke();
+    // Нагретая колонна и клубы дыма поднимаются относительно эпицентра.
+    const rise=1-(1-u)**4, height=size*.6*rise, cap=size*(.08+.2*rise);
+    for(let i=0;i<5;i++){
+      const py=-height*i/5, width=cap*(.32+.09*Math.cos(i*1.7+u*6));
+      stamp(c,s.smoke,0,py,width*1.45,width*1.7,fade*rise);
+      stamp(c,s.fire,0,py,width,width*1.65,fade**2);
+    }
+    for(let i=0;i<11;i++){
+      const angle=i*2.4+.25*u;
+      const px=Math.cos(angle)*cap*.79,py=-height+Math.sin(angle)*cap*.33;
+      const width=cap*(.49+.12*Math.sin(i*8+u*8));
+      stamp(c,s.smoke,px,py,width*1.24,width,Math.min(1,u*5)*fade);
+      stamp(c,s.fire,px,py+width*.24,width,width*.8,fade**2.3);
+    }
+    stamp(c,s.flare,0,-height*.9,cap*1.3,cap*.8,fade**3);
+    stamp(c,s.flare,0,0,size*(.22+flash*.45),size*(.16+flash*.43),fade**2);
+    stamp(c,s.flare,0,0,size*1.47,size*.07,flash);
+    c.restore();
+  },
+
+  drawEffects(c,k,dt){
+    if(this.shake>0){
+      this.shake*=Math.exp(-5*dt);
+      if(this.shake<.3) this.shake=0;
+      const x=rnd(-1,1)*this.shake,y=rnd(-1,1)*this.shake;
+      $('scene').style.transform=this.shake?'translate3d('+x+'px,'+y+'px,0)':'';
+    }
+    if(!this.fx.length) return;
     const done=[];
-    this.fx=this.fx.filter(f=>{
-      f.t+=dt; const u=Math.min(1,f.t/f.dur);
-      if(f.type==='p'){ f.x+=f.vx*dt; f.y+=f.vy*dt; f.vx*=.95; f.vy*=.95; c.globalAlpha=1-u; c.fillStyle=f.color; c.fillRect(f.x-1.5/k,f.y-1.5/k,3/k,3/k); c.globalAlpha=1; }
-      if(f.type==='ring'){ c.beginPath(); c.arc(f.x,f.y,u*45/k,0,6.283); c.strokeStyle=`rgba(255,255,255,${1-u})`; c.lineWidth=3/k; c.setLineDash([]); c.stroke(); }
-      if(f.type==='missile'){
-        const cx=(f.x1+f.x2)/2, cy=Math.min(f.y1,f.y2)-Math.hypot(f.x2-f.x1,f.y2-f.y1)*.45-20/k;
-        const at=v=>{const q=1-v; return [q*q*f.x1+2*q*v*cx+v*v*f.x2, q*q*f.y1+2*q*v*cy+v*v*f.y2]};
-        c.setLineDash([]); c.beginPath(); for(let i=0;i<=20;i++){const p=at(Math.max(0,u-.35)+i/20*(u-Math.max(0,u-.35))); i?c.lineTo(...p):c.moveTo(...p)}
-        c.strokeStyle='#fbbf24'; c.lineWidth=2.5/k; c.stroke();
-        const p=at(u); c.beginPath(); c.arc(p[0],p[1],4/k,0,6.283); c.fillStyle='#fff'; c.shadowColor='#f97316'; c.shadowBlur=18; c.fill(); c.shadowBlur=0;
+    let live=0;
+    c.save();
+    for(const f of this.fx){
+      f.t+=dt;
+      const u=Math.min(1,f.t/f.dur);
+      c.globalAlpha=1;
+      if(f.type==='missile') this.drawMissile(c,k,f.route,u);
+      else if(f.type==='p'){
+        f.x+=f.vx*dt; f.y+=f.vy*dt;
+        const drag=Math.exp(-3*dt);
+        f.vx*=drag; f.vy*=drag;
+        if(this.onScreen(f.at,100)){
+          c.globalAlpha=1-u;
+          c.fillStyle=f.color;
+          const x=f.at.x+f.x/k,y=f.at.y+f.y/k;
+          c.fillRect(x-1/k,y-1/k,2/k,2/k);
+        }
+      }else if(f.type==='ring'&&this.onScreen(f.at,50)){
+        c.globalAlpha=1-u;
+        c.beginPath(); c.arc(f.at.x,f.at.y,u*45/k,0,Math.PI*2);
+        c.lineWidth=2/k; c.strokeStyle='#ecffff'; c.stroke();
+      }else if(f.type==='blast'&&this.onScreen(f.at,Math.min(this.W,this.H)*.65)){
+        this.drawBlast(c,k,f.at,u);
       }
-      if(f.type==='blast'){
-        const R=110/Math.sqrt(k)*(1-Math.pow(1-u,3));
-        const g=c.createRadialGradient(f.x,f.y,0,f.x,f.y,Math.max(.1,R*.7));
-        g.addColorStop(0,`rgba(255,255,255,${1-u})`); g.addColorStop(.4,`rgba(251,146,60,${(1-u)*.9})`); g.addColorStop(1,'rgba(168,85,247,0)');
-        c.fillStyle=g; c.beginPath(); c.arc(f.x,f.y,R*.7,0,6.283); c.fill(); c.setLineDash([]);
-        [1,.7,.45].forEach((m,i)=>{ c.beginPath(); c.arc(f.x,f.y,R*m,0,6.283); c.strokeStyle=`rgba(${i?'251,191,36':'255,255,255'},${1-u})`; c.lineWidth=(4-i)/k; c.stroke() });
-        if(u<.7){ c.font=`${34/k}px sans-serif`; c.textAlign='center'; c.textBaseline='bottom'; c.globalAlpha=1-u; c.fillText('☢️',f.x,f.y-u*30/k); c.globalAlpha=1; }
-      }
-      if(u>=1){ if(f.done) done.push(f.done); return false; }
-      return true;
-    });
-    done.forEach(fn=>fn());
+      // Даже когда цель за горизонтом, выводим отчёт и запускаем звук ровно один раз.
+      if(u<1) this.fx[live++]=f;
+      else if(f.done) done.push(f.done);
+    }
+    this.fx.length=live;
+    c.restore();
+    for(const fn of done) fn();
   }
 };
 
