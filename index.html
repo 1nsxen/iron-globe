@@ -205,6 +205,26 @@ body:has(#modal.impact:not(.hidden)) #sheet{visibility:hidden}
  #sheet,#card,#toast div{animation:none}
  .act{transition:none}
 }
+#tree{position:fixed;inset:0;z-index:28;display:flex;align-items:center;justify-content:center;background:#02061766}
+#tree.hidden{display:none}
+#treeWin{width:90vw;height:85vh;height:85dvh;display:flex;flex-direction:column;background:rgba(11,17,32,.74);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#treeHead{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+#treeHead div{flex:1;min-width:0}#treeHead h2{margin:0;font-size:18px}#treeHead small{display:block;color:var(--muted);font-size:12px}
+#treeSci{color:#7dd3fc;white-space:nowrap}
+#treeScroll{flex:1;overflow:auto;touch-action:pan-x pan-y;cursor:grab;overscroll-behavior:contain}
+#treeMap{position:relative;width:1180px;height:636px;margin:auto}
+#treeMap svg{position:absolute;inset:0}
+#treeMap h3{position:absolute;left:20px;margin:0;font-size:13px;color:var(--muted)}
+#treeMap path{fill:none;stroke:#475569;stroke-width:3}
+#treeMap path.open{stroke:var(--cyan);filter:drop-shadow(0 0 4px var(--cyan))}
+#treeMap path.done{stroke:var(--green);filter:drop-shadow(0 0 4px var(--green))}
+.node{position:absolute;width:190px;height:124px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:9px 10px;border-radius:12px;border:2px solid var(--line);background:#111b2e;color:var(--text);font-size:13px;line-height:1.25}
+.node small{font-size:11px;font-weight:500;color:var(--muted)}.node em{margin-top:auto;font-style:normal;font-size:11px}
+.node:disabled{opacity:1}
+.node.done{border-color:var(--green);background:#0d2a27}
+.node.open{border-color:var(--cyan);box-shadow:0 0 14px #0ea5e966;cursor:pointer}
+.node.open:disabled{cursor:default;box-shadow:0 0 6px #0ea5e944}
+.node.locked{color:#8392a8;border-style:dashed;background:#0d1424}
 </style>
 </head>
 <body>
@@ -235,6 +255,13 @@ body:has(#modal.impact:not(.hidden)) #sheet{visibility:hidden}
   <button data-sec="army">⚔️</button>
   <button data-sec="tech">🔬</button>
   <button data-sec="quests" id="questBtn">📜</button>
+</div>
+
+<div id="tree" class="hidden" role="dialog" aria-modal="true" aria-labelledby="treeTitle">
+  <div id="treeWin">
+    <div id="treeHead"><div><h2 id="treeTitle"></h2><small id="treeHint"></small></div><b id="treeSci"></b><button id="treeClose">✕</button></div>
+    <div id="treeScroll"><div id="treeMap"></div></div>
+  </div>
 </div>
 
 <div id="sheet" class="box hidden">
@@ -283,18 +310,45 @@ log~Логистика~Logistics
 log_d~Содержание армии −40%~Army upkeep −40%
 tank~Танковая доктрина~Tank doctrine
 tank_d~Бронетехника +30%~Armor +30%
-sky~Господство в небе~Air supremacy
+sky~Господство в воздухе~Air superiority
 sky_d~Авиация +30%~Air force +30%
 fort~Укрепрайоны~Fortifications
 fort_d~Оборона +30%~Defense +30%
 blitz~Блицкриг~Blitzkrieg
 blitz_d~Фронт движется на 40% быстрее~Front moves 40% faster
-reach~Дальняя проекция~Power projection
+reach~Проекция силы~Power projection
 reach_d~Война с любой страной мира~Attack any country
-nuke~Ядерная программа~Nuclear program
-nuke_d~Открывает боеголовки (+1 сразу)~Unlocks warheads (+1 at once)
-abm~Щит ПРО~Missile shield
-abm_d~60% перехвата ракет~60% missile interception
+nuke~Урановая программа~Uranium program
+nuke_d~Боеголовки (+1 сразу), урон в войне +20%~Warheads (+1 now), war damage +20%
+abm~Противоракетная оборона~Missile defense
+abm_d~Урон вражеских ракет −50%~Enemy missile damage −50%
+auto~Автоматизация~Automation
+auto_d~+35% дохода~+35% income
+trade~Глобальная торговля~Global trade
+trade_d~+50% дохода~+50% income
+cyber~Киберэкономика~Cyber economy
+cyber_d~+75% дохода, +25% науки~+75% income, +25% science
+exo~Армия будущего~Future army
+exo_d~Атака и защита +35%~Attack and defense +35%
+jet~Реактивная авиация~Jet aviation
+jet_d~Авиация ещё +45%~Aviation another +45%
+sat~Спутниковая разведка~Satellite recon
+sat_d~Бой +15%, захват +20%~Combat +15%, capture speed +20%
+carrier~Авианосные группы~Carrier groups
+carrier_d~Авиация дешевле на 25%~Aviation 25% cheaper
+icbm~Межконтинентальные ракеты~Intercontinental missiles
+icbm_d~Боеголовка 1000 🪙, перезарядка 10 дн.~Warhead 1000 🪙, reload 10 days
+thermo~Термоядерный арсенал~Thermonuclear arsenal
+thermo_d~Урон удара ×1.5, волнения в соседних землях~Strike damage ×1.5, unrest in adjacent lands
+br_eco~Экономика~Economy
+br_land~Сухопутные войска~Land and logistics
+br_air~Авиация и флот~Air and naval
+br_nuke~Спецвооружения~Nuclear and special
+tree_title~Дерево технологий~Tech Tree
+tree_hint~Изучайте по стрелкам слева направо. Окно можно прокручивать и перетаскивать.~Research left to right along the arrows. Scroll or drag to look around.
+st_done~✓ Изучено~✓ Researched
+st_open~Доступно~Available
+abm_half~🛰️ ПРО снизила урон вдвое~🛰️ Missile shield halved the damage
 easy~Лёгкий~Easy
 normal~Нормальный~Normal
 hard~Сложный~Hard
@@ -323,7 +377,6 @@ reject~✋ Противник отклоняет предложение~✋ The 
 signed~🕊️ Мир подписан. Перемирие 180 дней~🕊️ Peace signed. 180-day truce
 gifted~🎁 Отношения +15~🎁 Relations +15
 refuse~✋ Отказ: улучшите отношения~✋ Refused: improve relations
-blocked~🛰️ Ракета перехвачена!~🛰️ Missile intercepted!
 yours~🚩 {0} — ваша!~🚩 {0} is yours!
 lost~⚠️ Потеряна территория: {0}~⚠️ Territory lost: {0}
 victory~🏆 ПОБЕДА!~🏆 VICTORY!
@@ -367,10 +420,10 @@ t_tech~🔬 Наука~🔬 Tech
 max~МАКС~MAX
 plus~+{0} мощи~+{0} power
 warhead~☢️ Боеголовка: {0}~☢️ Warheads: {0}
-warhead_d~Удар: армия −55%, заводы и казна −40%~Strike: army −55%, factories and gold −40%
+warhead_d~Удар: армия −{0}%, заводы и казна −{1}%~Strike: army −{0}%, factories and gold −{1}%
 nuke_rep~☢️ Итоги удара~☢️ Strike report
 nuke_after~Противник 60 дней не может нанимать войска. Фронт сдвинут в пользу атакующего.~The target cannot recruit for 60 days. The front shifts toward the attacker.
-nuke_fx~армия −55%, заводы −40%~army −55%, factories −40%
+nuke_fx~армия −{0}%, заводы −{1}%~army −{0}%, factories −{1}%
 upkeep~Содержание: −{0} 🪙/день~Upkeep: −{0} 🪙/day
 need~нужно: {0}~requires: {0}
 fac~🏭 Построить завод ({0})~🏭 Build factory ({0})
@@ -454,7 +507,7 @@ reload~Перезарядка: {0} дн.~Reloading: {0} days
 wh_n~Боеголовок: {0}~Warheads: {0}
 declare~🔥 Объявить войну~🔥 Declare war
 can~Начать захват~Begin the invasion
-far~Далеко: изучите «Дальнюю проекцию»~Too far: research Power projection
+far~Далеко: изучите «Проекцию силы»~Too far: research Power projection
 gift~🎁 Отправить помощь~🎁 Send aid
 gift_d~Отношения +15~Relations +15
 pact~📜 Пакт о ненападении~📜 Non-aggression pact
@@ -563,23 +616,21 @@ const MAJORS = {
 };
 
 const UNITS = {inf:{n:'Пехота',i:'🪖',p:1,c:8},arm:{n:'Бронетехника',i:'🛡️',p:4,c:30},air:{n:'Авиация',i:'✈️',p:10,c:70}};
-const TECHS = {
- ind:{n:'Индустриализация',i:'🏭',d:'+25% дохода',c:300},
- log:{n:'Логистика',i:'🚚',d:'Содержание армии −40%',c:200},
- tank:{n:'Танковая доктрина',i:'🛡️',d:'Бронетехника +30%',c:350},
- sky:{n:'Господство в небе',i:'✈️',d:'Авиация +30%',c:450},
- fort:{n:'Укрепрайоны',i:'🏰',d:'Оборона +30%',c:300},
- blitz:{n:'Блицкриг',i:'⚡',d:'Фронт движется на 40% быстрее',c:500},
- reach:{n:'Дальняя проекция',i:'🚢',d:'Война с любой страной мира',c:600},
- nuke:{n:'Ядерная программа',i:'☢️',d:'Открывает боеголовки (+1 сразу)',c:800},
- abm:{n:'Щит ПРО',i:'🛰️',d:'60% перехвата ракет',c:900,req:'fort'}
+/* ветки дерева: порядок = цепочка разблокировки; [id, значок, цена] */
+const BRANCHES = {
+  br_eco:[['ind','🏭',300],['auto','🤖',900],['trade','🚢',1900],['cyber','💻',4000]],
+  br_land:[['log','🚚',300],['tank','🛡️',800],['fort','🏰',1500],['blitz','⚡',2600],['exo','🦾',4500]],
+  br_air:[['sky','✈️',400],['jet','🛩️',1000],['reach','🌍',1800],['sat','🛰️',3500],['carrier','⚓',4500]],
+  br_nuke:[['nuke','☢️',500],['icbm','🚀',1200],['abm','🛡️',2200],['thermo','💥',5000]]
 };
+const TECHS = {};
+for(const list of Object.values(BRANCHES)) list.forEach(([k,i,c],n)=>TECHS[k]={i,c,req:n?list[n-1][0]:null});
 const DIFF = {easy:{n:'Лёгкий',ai:.75,grace:360,aggr:.5},normal:{n:'Нормальный',ai:1,grace:240,aggr:1},hard:{n:'Сложный',ai:1.3,grace:150,aggr:1.6}};
 const SAVE_KEY = 'gsrt_save_v2';
 const NUKE_COST = 1500;
 const ACH_KEY = 'gsrt_ach';
 /* достижения: [ключ, значок, цель] */
-const ACH = [['land1','🚩',1],['lands5','🗺️',5],['lands20','🌍',20],['lands50','👑',50],['surr','🏳️',1],['nukefall','☢️',1],['rich','💰',20000],['army','⚔️',10000],['fac10','🏭',10],['lab10','🧪',10],['techs','🔬',9],['allies3','🤝',3],['quest1','📜',1],['quest15','🎖️',15],['year','📅',365]];
+const ACH = [['land1','🚩',1],['lands5','🗺️',5],['lands20','🌍',20],['lands50','👑',50],['surr','🏳️',1],['nukefall','☢️',1],['rich','💰',20000],['army','⚔️',10000],['fac10','🏭',10],['lab10','🧪',10],['techs','🔬',Object.keys(TECHS).length],['allies3','🤝',3],['quest1','📜',1],['quest15','🎖️',15],['year','📅',365]];
 
 /* дилеммы: [ru,en]; fx: g золото, s наука, i/a/f войска, fac, lab, u волнения, r отношения; next: [ключ, дней, шанс] */
 const EVENTS = {
@@ -1174,7 +1225,7 @@ const size=Math.max(t.b[1][0]-t.b[0][0],t.b[1][1]-t.b[0][1],8);
   lands(n){ return this.ids.filter(id=>this.T[id].owner===n) },
   unitPower(n,k,count=1){
     const tech=this.N[n].tech;
-    return count*UNITS[k].p*((k==='arm'&&tech.tank)||(k==='air'&&tech.sky)?1.3:1);
+    return count*UNITS[k].p*(k==='arm'&&tech.tank?1.3:k==='air'?1+(tech.sky?.3:0)+(tech.jet?.45:0):1);
   },
   power(n){
     const x=this.N[n];
@@ -1187,11 +1238,17 @@ const size=Math.max(t.b[1][0]-t.b[0][0],t.b[1][1]-t.b[0][1],8);
       v+=t.inc*(id===n?1:.7)*(1-.6*t.unrest);
     }
     trade??=this.ids.filter(o=>o!==n&&this.N[o].alive&&(this.ally[pairKey(n,o)]||this.pact[pairKey(n,o)]>this.day)).length;
-    v*=(x.tech.ind?1.25:1)*(1+Math.min(trade,8)*.03);
+    const T=x.tech; v*=(1+(T.ind?.25:0)+(T.auto?.35:0)+(T.trade?.5:0)+(T.cyber?.75:0))*(1+Math.min(trade,8)*.03);
     if(this.player&&n!==this.player) v*=DIFF[this.diff].ai;
     return v;
   },
-  sciIncome(n, lands=this.lands(n)){ return lands.reduce((s,id)=>s+this.T[id].sciInc*(id===n?1:.5),0)+this.labBonus(this.N[n].lab) },
+  sciIncome(n, lands=this.lands(n)){ return (this.N[n].tech.cyber?1.25:1)*(lands.reduce((s,id)=>s+this.T[id].sciInc*(id===n?1:.5),0)+this.labBonus(this.N[n].lab)) },
+  cm(n){ const t=this.N[n].tech; return (t.exo?1.35:1)*(t.sat?1.15:1) }, // атака и защита
+  dm(n){ return this.N[n].tech.nuke?1.2:1 }, // урон противнику
+  uCost(n,k){ return k==='air'&&this.N[n].tech.carrier?Math.round(UNITS[k].c*.75):UNITS[k].c },
+  nukeCost(n){ return this.N[n].tech.icbm?1000:NUKE_COST },
+  nukeK(from,to){ return (this.N[from].tech.thermo?1.5:1)*(to&&this.N[to].tech.abm?.5:1) },
+  nukeFx(from,to){ const k=this.nukeK(from,to); return [Math.round(55*k),Math.round(40*k)] },
   collectDailyIncome(alive){
     const owned=new Map(), trade=new Map();
     for(const id of this.ids){
@@ -1299,32 +1356,27 @@ const size=Math.max(t.b[1][0]-t.b[0][0],t.b[1][1]-t.b[0][1],8);
   /* ---------- ядерный удар ---------- */
   nuke(from,to){
     const A=this.N[from]; if(A.nuk<1||this.day<A.nukeDay||!this.N[to].alive) return false;
-    A.nuk--; A.nukeDay=this.day+20;
+    A.nuk--; A.nukeDay=this.day+(A.tech.icbm?10:20);
     const s=this.T[A.cap], e=this.T[this.N[to].cap];
     const involved=from===this.player||to===this.player;
     if(involved) SFX.launch();
     this.say('n_nuke',['@'+from,'@'+to]);
-    const blocked=this.N[to].tech.abm && Math.random()<.6;
+    const k=this.nukeK(from,to), abm=this.N[to].tech.abm, thermo=A.tech.thermo;
     const before=[this.power(to),this.N[to].fac,this.N[to].gold];
     // урон считается сразу, анимация только показывает его (сохранение не теряет удар)
-    if(!blocked){
-      const D=this.N[to]; D.inf*=.45; D.arm*=.45; D.air*=.45; D.fac=Math.floor(D.fac*.6); D.gold*=.6; D.nukedUntil=this.day+60; e.unrest=1;
-      const w=this.warBetween(from,to); if(w) this.addLoss(w,to,before[0]-this.power(to)); if(w) w.p=Math.max(-95,Math.min(95,w.p+this.side(w,from)*35));
-    }
+    const D=this.N[to]; D.inf*=1-.55*k; D.arm*=1-.55*k; D.air*=1-.55*k; D.fac=Math.floor(D.fac*(1-.4*k)); D.gold*=1-.4*k; D.nukedUntil=this.day+60; e.unrest=1;
+    if(thermo) e.id&&this.T[e.id].adj.forEach(j=>{ const t=this.T[j]; if(t.owner===to) t.unrest=Math.max(t.unrest,abm?.5:1) });
+    const w=this.warBetween(from,to); if(w){ this.addLoss(w,to,before[0]-this.power(to)); w.p=Math.max(-95,Math.min(95,w.p+this.side(w,from)*35*k)); }
     this.ids.forEach(o=>{ if(o!==from&&o!==to&&this.N[o].alive) this.addRel(from,o,-20) });
     const after=[this.power(to),this.N[to].fac,this.N[to].gold];
     const report=()=>{ if(from!==this.player&&to!==this.player) return;
-      this.modal({impact:!blocked,color:'var(--purple)',title:L(blocked?'blocked':'nuke_rep'),
-        html:`<p>${this.tag(to)}</p>`+(blocked?'':`<p>⚔️ ${fmt(before[0])} → ${fmt(after[0])}<br>🏭 ${before[1]} → ${after[1]}<br>🪙 ${fmt(before[2])} → ${fmt(after[2])}</p><p class="note">${L('nuke_after')}</p>`),
+      this.modal({impact:true,color:'var(--purple)',title:L('nuke_rep'),
+        html:`<p>${this.tag(to)}</p>`+(abm?`<p class="note">${L('abm_half')}</p>`:'')+(`<p>⚔️ ${fmt(before[0])} → ${fmt(after[0])}<br>🏭 ${before[1]} → ${after[1]}<br>🪙 ${fmt(before[2])} → ${fmt(after[2])}</p><p class="note">${L('nuke_after')}</p>`),
         buttons:[{t:L('close')}]}); };
     this.fx.push({type:'missile',route:flightPath(s,e),t:0,dur:1.8,done:()=>{
-      if(blocked){
-        this.burst(e,'#73eaff',30);
-        if(involved){ this.toast(L('blocked')); SFX.capture(); report(); }
-        return;
-      }
-      this.fx.push({type:'blast',at:e,t:0,dur:2.4});
-      this.burst(e,'#ffdf88',60);
+      if(abm) this.burst(e,'#73eaff',30);
+      this.fx.push({type:'blast',at:e,t:0,dur:thermo?3.6:2.4});
+      this.burst(e,'#ffdf88',thermo?130:60);
       if(this.onScreen(e)&&!this.reduceMotion.matches) this.shake=6;
       if(involved){ SFX.boom(); report(); }
     }});
@@ -1362,21 +1414,22 @@ this.ids.forEach(id=>{ const t=this.T[id]; if(t.unrest>0) t.unrest=Math.max(0,t.
     if(!this.wars.includes(w)) return;
     w.aa=w.aa.filter(x=>this.N[x].alive); w.da=w.da.filter(x=>this.N[x].alive);
     const eff=n=>this.power(n)/Math.max(1,this.warsOf(n).length);
-    const A=eff(w.a)+w.aa.reduce((s,n)=>s+eff(n)*.5,0);
-    const D=eff(w.d)+w.da.reduce((s,n)=>s+eff(n)*.5,0);
+    const rawA=eff(w.a)+w.aa.reduce((s,n)=>s+eff(n)*.5,0), rawD=eff(w.d)+w.da.reduce((s,n)=>s+eff(n)*.5,0);
+    const A=eff(w.a)*this.cm(w.a)+w.aa.reduce((s,n)=>s+eff(n)*this.cm(n)*.5,0);
+    const D=eff(w.d)*this.cm(w.d)+w.da.reduce((s,n)=>s+eff(n)*this.cm(n)*.5,0);
     // потери пропорциональны силе противника
     const hit=(lead,helpers,dmg,total)=>[lead,...helpers].forEach((n,i)=>{
       const share=eff(n)*(i?.5:1)/(total||1), p=this.power(n); if(p<=0) return;
       const m=Math.max(0,1-dmg*share/p); const x=this.N[n]; this.addLoss(w,n,p*(1-m)); x.inf*=m; x.arm*=m; x.air*=m;
     });
-    hit(w.a,w.aa,D*.007,A); hit(w.d,w.da,A*.007,D);
+    hit(w.a,w.aa,D*.007*this.dm(w.d),rawA); hit(w.d,w.da,A*.007*this.dm(w.a),rawD);
 
     const atk=w.p>=0?A:D, fort=this.N[w.p>=0?w.d:w.a].tech.fort?1.3:1;
     const ratio=A+D>0 ? A/(A+D*(w.p>=0?1.15*fort:1/(1.15*fort))) : .5;
     this.pickTargets(w);
     const tgt=this.T[w.p>=0?w.tA:w.tD]; if(!tgt) return this.makePeace(w);
     let v=(ratio-.5)*18+rnd(-1.2,1.2);
-    if(this.N[v>0?w.a:w.d].tech.blitz) v*=1.4;
+    const adt=this.N[v>0?w.a:w.d].tech; if(adt.blitz) v*=1.4; if(adt.sat) v*=1.2;
       const adv=v>0?A/Math.max(1,D):D/Math.max(1,A); if(adv>3) v*=Math.min(3,adv/2); // разгром: слабый фронт рушится
     if(atk>0) v/=.8+tgt.size*1.4;
     w.p=Math.max(-100,Math.min(100,w.p+v));
@@ -1458,13 +1511,13 @@ this.ids.forEach(id=>{ const t=this.T[id]; if(t.unrest>0) t.unrest=Math.max(0,t.
       const u=Math.random(); const key=u<.4?'inf':u<.75?'arm':'air';
       // не закупаемся сверх того, что экономика способна содержать
       const room=spare/.006/UNITS[key].p;
-      const q=Math.floor(Math.min(budget*.7/UNITS[key].c,room+1));
-      if(q>0){ n[key]+=q; n.gold-=q*UNITS[key].c; }
+      const q=Math.floor(Math.min(budget*.7/this.uCost(id,key),room+1));
+      if(q>0){ n[key]+=q; n.gold-=q*this.uCost(id,key); }
     }
     const avail=Object.keys(TECHS).filter(k=>!n.tech[k]&&k!=='nuke'&&k!=='reach'&&(!TECHS[k].req||n.tech[TECHS[k].req]));
     if(avail.length){ const k=avail[Math.floor(Math.random()*avail.length)]; if(n.sci>=TECHS[k].c){ n.sci-=TECHS[k].c; n.tech[k]=1; } }
     // восстановление арсенала
-    if(n.tech.nuke&&n.nuk<3&&n.gold>NUKE_COST*2&&Math.random()<.05*D.aggr){ n.gold-=NUKE_COST; n.nuk++; }
+    if(n.tech.nuke&&n.nuk<3&&n.gold>this.nukeCost(id)*2&&Math.random()<.05*D.aggr){ n.gold-=this.nukeCost(id); n.nuk++; }
     // дипломатия
     const neigh=[...new Set(this.lands(id).flatMap(l=>this.T[l].adj.map(j=>this.T[j].owner)))].filter(o=>o!==id);
     if(Math.random()<.12&&neigh.length){
@@ -1631,11 +1684,11 @@ this.ids.forEach(id=>{ const t=this.T[id]; if(t.unrest>0) t.unrest=Math.max(0,t.
     if(!P||!P.alive||this.over) return;
     SFX.click();
     if(a==='claim') this.claimQuest(+arg);
-    if(a==='unit'){ const u=UNITS[arg], q=this.qty||Math.floor(P.gold/u.c); if(q<1||P.gold<q*u.c) return; P.gold-=q*u.c; P[arg]+=q; this.qAdd(arg,q); SFX.buy(); this.sparkAt(P.cap); }
+    if(a==='unit'){ const c=this.uCost(me,arg), q=this.qty||Math.floor(P.gold/c); if(q<1||P.gold<q*c) return; P.gold-=q*c; P[arg]+=q; this.qAdd(arg,q); SFX.buy(); this.sparkAt(P.cap); }
     if(a==='fac'){ const c=this.facCost(me); if(P.gold<c) return; P.gold-=c; P.fac++; this.qAdd('fac'); SFX.buy(); this.sparkAt(P.cap); }
     if(a==='lab'){ const c=this.labCost(me); if(P.gold<c) return; P.gold-=c; P.lab++; this.qAdd('lab'); SFX.buy(); this.sparkAt(P.cap); }
     if(a==='tech'){ const t=TECHS[arg]; if(P.tech[arg]||(t.req&&!P.tech[t.req])||P.sci<t.c) return; P.sci-=t.c; P.tech[arg]=1; if(arg==='nuke') P.nuk++; SFX.peace(); this.say('n_tech',['#'+arg],true); this.qAdd('tech'); }
-    if(a==='warhead'){ if(P.gold<NUKE_COST||!P.tech.nuke) return; P.gold-=NUKE_COST; P.nuk++; this.qAdd('warhead'); SFX.buy(); }
+    if(a==='warhead'){ const c=this.nukeCost(me); if(P.gold<c||!P.tech.nuke) return; P.gold-=c; P.nuk++; this.qAdd('warhead'); SFX.buy(); }
     if(a==='war'&&this.truce[pairKey(me,o)]>this.day) return this.toast(L('truce_left',this.truce[pairKey(me,o)]-this.day));
     if(a==='war'&&o!==me&&this.N[o]?.alive&&this.reachable(me,o)) this.confirm(L('war_q'),`<p>${L('target',this.tag(o))}</p>${this.estimateHtml(o)}<p class="note">${L(this.ally[pairKey(me,o)]||this.pact[pairKey(me,o)]>this.day?'betray':'mayjoin')}</p>`,()=>{ if(this.declareWar(me,o)){SFX.siren();this.setSpeed(this.speed||1)} });
     if(a==='launch') this.confirm(L('nuke_q'),`<p>${L('target',this.tag(o))}</p><p class="note">${L('nuke_w')}</p>`,()=>{ this.nuke(me,o); this.flyTo(this.N[o].cap) });
@@ -1678,7 +1731,7 @@ this.ids.forEach(id=>{ const t=this.T[id]; if(t.unrest>0) t.unrest=Math.max(0,t.
     if(this.qUpdate()) this.save();
     this.render(); this.flyTo(this.sel);
   },
-  restart(){ $('toast').innerHTML=''; this.wipe(); this.newWorld(); this.showTip(); ['hud','modes','sheet'].forEach(x=>$(x).classList.add('hidden')); this.startScreen(); },
+  restart(){ this.closeTree(); $('toast').innerHTML=''; this.wipe(); this.newWorld(); this.showTip(); ['hud','modes','sheet'].forEach(x=>$(x).classList.add('hidden')); this.startScreen(); },
 
   startScreen(){
     const s=this.readSave();
@@ -1813,23 +1866,24 @@ estimateWar(d){
   const share=n=>Math.max(1,this.warsOf(n).length+1);
   let pa=this.power(me), pd=this.power(d);
   const wa=share(me), wd=share(d);
-  const help=this.allies(d).filter(o=>o!==me&&!this.ally[pairKey(o,me)]).map(o=>({p:this.power(o),w:share(o)}));
+  const help=this.allies(d).filter(o=>o!==me&&!this.ally[pairKey(o,me)]).map(o=>({p:this.power(o),w:share(o),c:this.cm(o)}));
   const from=this.T[M.cap].center;
   const theirs=this.lands(d).sort((a,b)=>d3.geoDistance(from,this.T[a].center)-d3.geoDistance(from,this.T[b].center));
   const res={me:pa,foe:pd,total:pd+help.reduce((s,h)=>s+h.p,0),lands:theirs.length,taken:0,days:0,kind:'long'};
   let p=0;
   while(res.days<720){
     res.days++;
-    const A=pa/wa, parts=[pd/wd,...help.map(h=>h.p/h.w*.5)], D=parts.reduce((s,v)=>s+v,0);
+    const A=pa*this.cm(me)/wa, parts=[pd*this.cm(d)/wd,...help.map(h=>h.p*h.c/h.w*.5)], D=parts.reduce((s,v)=>s+v,0);
     if(A+D<=0) break;
     const fort=(p>=0?E:M).tech.fort?1.3:1;
     let v=(A/(A+D*(p>=0?1.15*fort:1/(1.15*fort)))-.5)*18;
     if((v>0?M:E).tech.blitz) v*=1.4;
+      if((v>0?M:E).tech.sat) v*=1.2;
     const adv=v>0?A/Math.max(1,D):D/Math.max(1,A); if(adv>3) v*=Math.min(3,adv/2);
     if((p>=0?A:D)>0) v/=.8+this.T[p>=0?theirs[res.taken]:M.cap].size*1.4;
     p+=v;
-    pa=Math.max(0,pa-D*.007);
-    if(D>0){ pd=Math.max(0,pd-A*.007*parts[0]/D); help.forEach((h,i)=>h.p=Math.max(0,h.p-A*.007*parts[i+1]/D)); }
+    pa=Math.max(0,pa-D*.007*this.dm(d));
+    if(D>0){ pd=Math.max(0,pd-A*.007*this.dm(me)*parts[0]/D); help.forEach((h,i)=>h.p=Math.max(0,h.p-A*.007*this.dm(me)*parts[i+1]/D)); }
     if(p>=100){ p=0; pd*=.85; if(++res.taken>=theirs.length){ res.kind='win'; break; } }
     if(p<=-100){ res.kind='lose'; break; }
   }
@@ -1948,7 +2002,41 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
   },
 
   // кнопки 🏭 ⚔️ 🔬: своё меню на каждый раздел, повторное нажатие закрывает
+  openTree(){ SFX.click(); $('tree').classList.remove('hidden'); this.treeHtml=''; this.renderTree(); $('treeClose').focus(); },
+  closeTree(){ $('tree').classList.add('hidden') },
+  renderTree(){
+    if($('tree').classList.contains('hidden')||!this.player) return;
+    const P=this.N[this.player];
+    $('treeTitle').textContent=L('tree_title'); $('treeHint').textContent=L('tree_hint');
+    $('treeSci').textContent=`🔬 ${fmt(P.sci)}`; $('treeClose').setAttribute('aria-label',L('close'));
+    let lines='', nodes='';
+    Object.entries(BRANCHES).forEach(([br,list],row)=>{
+      const y=10+row*156;
+      nodes+=`<h3 style="top:${y}px">${L(br)}</h3>`;
+      list.forEach(([k],col)=>{
+        const t=TECHS[k], x=20+col*236, done=P.tech[k], open=!t.req||P.tech[t.req], cls=done?'done':open?'open':'locked';
+        if(col) lines+=`<path class="${P.tech[t.req]?cls:''}" d="M${x-46} ${y+84}H${x-2}m-8 -6l8 6l-8 6"/>`;
+        nodes+=`<button class="node ${cls}" style="left:${x}px;top:${y+22}px" data-a="tech" data-arg="${k}" ${done||!open||P.sci<t.c?'disabled':''}><b>${t.i} ${L(k)}</b><small>${L(k+'_d')}</small><em>${done?L('st_done'):`${open?L('st_open'):'🔒 '+L('need',L(t.req))}<br>${t.c} 🔬`}</em></button>`;
+      });
+    });
+    const h=`<svg width="1180" height="636" aria-hidden="true">${lines}</svg>${nodes}`;
+    if(h===this.treeHtml) return;
+    this.treeHtml=h;
+    const map=$('treeMap'), arg=map.contains(document.activeElement)&&document.activeElement.dataset.arg;
+    map.innerHTML=h;
+    if(arg) (map.querySelector(`[data-arg="${arg}"]:not(:disabled)`)||$('treeClose')).focus();
+  },
+  treeEvents(){
+    const box=$('treeScroll'); let from=null, moved=false;
+    box.addEventListener('pointerdown',e=>{ moved=false; if(e.pointerType==='mouse'&&!e.button) from=[e.clientX+box.scrollLeft,e.clientY+box.scrollTop,e.clientX,e.clientY] });
+    window.addEventListener('pointermove',e=>{ if(!from) return; if(Math.hypot(e.clientX-from[2],e.clientY-from[3])>5) moved=true; if(moved){ box.scrollLeft=from[0]-e.clientX; box.scrollTop=from[1]-e.clientY } });
+    window.addEventListener('pointerup',()=>from=null);
+    box.addEventListener('click',e=>{ if(moved) e.stopPropagation() },true);
+    $('treeClose').onclick=()=>this.closeTree();
+    $('tree').addEventListener('click',e=>{ if(e.target.id==='tree') this.closeTree() });
+  },
   openSection(sec){
+    if(sec==='tech') return this.openTree();
     if(!this.player) return;
     SFX.click();
     const own=this.sel&&this.T[this.sel].owner===this.player;
@@ -1963,6 +2051,7 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
   },
 
   render(){
+    this.renderTree();
     this.renderHud();
     const sheet=$('sheet');
     const own=!!this.player&&!!this.sel&&this.T[this.sel].owner===this.player;
@@ -1988,13 +2077,10 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
       if(this.coal&&this.coal.t===me) h+=`<div class="note">${L('co_vsyou',this.coal.m.map(x=>this.tag(x)).join(', '))}</div>`;
       if(this.tab==='army'){
         h+=`<div class="seg">${[1,10,100,0].map(q=>`<button class="sm ${this.qty===q?'on':''}" data-a="qty" data-arg="${q}">${q?'×'+q:L('max')}</button>`).join('')}</div>`;
-        for(const k in UNITS){ const u=UNITS[k], q=this.qty||Math.floor(P.gold/u.c);
-          h+=btn('unit',k,`${u.i} ${L('u_'+k)}: ${fmt(P[k])}`,L('plus',fmt(this.unitPower(me,k,q))),`${fmt(q*u.c)} 🪙`,q<1||P.gold<q*u.c); }
-        if(P.tech.nuke) h+=btn('warhead','',L('warhead',P.nuk),L('warhead_d'),`${NUKE_COST} 🪙`,P.gold<NUKE_COST,'nuke');
+        for(const k in UNITS){ const u=UNITS[k], c=this.uCost(me,k), q=this.qty||Math.floor(P.gold/c);
+          h+=btn('unit',k,`${u.i} ${L('u_'+k)}: ${fmt(P[k])}`,L('plus',fmt(this.unitPower(me,k,q))),`${fmt(q*c)} 🪙`,q<1||P.gold<q*c); }
+        if(P.tech.nuke) h+=btn('warhead','',L('warhead',P.nuk),L('warhead_d',...this.nukeFx(me)),`${this.nukeCost(me)} 🪙`,P.gold<this.nukeCost(me),'nuke');
         h+=`<div class="note">${L('upkeep',fmt(this.upkeep(me)))}</div>`;
-      } else if(this.tab==='tech'){
-        for(const k in TECHS){ const x=TECHS[k], done=P.tech[k], locked=x.req&&!P.tech[x.req];
-          h+=btn('tech',k,`${x.i} ${L(k)}`,L(k+'_d')+(locked?' · '+L('need',L(x.req)):''),done?'✅':`${x.c} 🔬`,done||locked||P.sci<x.c,done?'good':''); }
       } else {
         const fc=this.facCost(me), lc=this.labCost(me);
         h+=btn('fac','',L('fac',P.fac),L('fac_d',5+P.fac,fmt(this.facBonus(P.fac))),`${fmt(fc)} 🪙`,P.gold<fc);
@@ -2022,7 +2108,7 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
           h+=btn('peace','demand',L('demand'),L('demand_d'));
           h+=btn('peace','pay',L('pay'),L('pay_d'));
         }
-        if(P.tech.nuke) h+=btn('launch','',L('strike'),P.nuk<1?L('no_wh'):this.day<P.nukeDay?L('reload',P.nukeDay-this.day):L('wh_n',P.nuk)+' · '+L('nuke_fx'),'🚀',P.nuk<1||this.day<P.nukeDay,'nuke');
+        if(P.tech.nuke) h+=btn('launch','',L('strike'),P.nuk<1?L('no_wh'):this.day<P.nukeDay?L('reload',P.nukeDay-this.day):L('wh_n',P.nuk)+' · '+L('nuke_fx',...this.nukeFx(me,o)),'🚀',P.nuk<1||this.day<P.nukeDay,'nuke');
       } else {
         const can=this.reachable(me,o), truce=this.truce[k]>this.day;
         h+=btn('war','',L('declare'),
@@ -2071,6 +2157,7 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
       else if(d.a==='goto'){ this.select(this.N[d.arg].cap); this.flyTo(this.N[d.arg].cap); }
       else { this.act(d.a,d.arg); this.render(); }
     });
+    this.treeEvents();
     $('closeBtn').onclick=()=>{ this.sel=null; this.render() };
     $('minBtn').onclick=()=>{ $('sheet').classList.toggle('min'); this.labelPanelButton(); };
     try{ SFX.muted=localStorage.getItem('gsrt_mute')==='1' }catch(e){}
@@ -2096,7 +2183,7 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
         return;
       }
       if(!this.player) return;
-      if(e.code==='Escape'){ this.sel=null; this.render() }
+      if(e.code==='Escape'){ if(!$('tree').classList.contains('hidden')) return this.closeTree(); this.sel=null; this.render() }
       if(e.code==='Space'&&!e.target.closest?.('button')){ e.preventDefault(); this.setSpeed(this.speed?0:1) }
       const s={'1':1,'2':3,'3':8}[e.key]; if(s) this.setSpeed(s);
     });
