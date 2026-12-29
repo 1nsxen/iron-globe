@@ -9,12 +9,12 @@
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{--bg:#0b1120;--panel:rgba(15,23,42,.94);--line:#334155;--cyan:#0ea5e9;--gold:#f59e0b;--red:#ef4444;--green:#10b981;--purple:#a855f7;--text:#f1f5f9;--muted:#94a3b8}
+:root{--bg:#0b1120;--panel:rgba(15,23,42,.94);--line:#334155;--cyan:#0ea5e9;--gold:#93c5fd;--red:#ef4444;--green:#10b981;--purple:#a855f7;--text:#f1f5f9;--muted:#94a3b8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden;position:fixed;inset:0}
 #scene,#sky,#map,#mapFx{position:fixed;inset:0;width:100%;height:100%}
 #sky,#mapFx{pointer-events:none}
-#sky{background:radial-gradient(ellipse at 46% 34%,#112c49 0%,#09182d 48%,#050c1d 85%,#040918)}
+#sky{background:radial-gradient(ellipse at 46% 34%,#1b426b 0%,#10294a 48%,#0a1a33 85%,#08142a)}
 #map{touch-action:none;cursor:grab}
 #map.pointing{cursor:pointer}
 #map:active{cursor:grabbing}
@@ -57,14 +57,20 @@ body.moving .box{backdrop-filter:none;-webkit-backdrop-filter:none}
 .note{font-size:12px;color:var(--muted);margin:2px 2px 8px;line-height:1.4}
 .bar{height:8px;border-radius:6px;background:var(--red);overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--green)}
 #toast{position:fixed;left:50%;top:132px;transform:translateX(-50%);z-index:40;pointer-events:none;width:max-content;max-width:80vw;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:13px}
-#toast div{background:#1e293bee;border:1px solid var(--cyan);border-radius:10px;padding:8px 14px;text-align:center;animation:up .25s ease}
+#toast{contain:layout style}
+#toast>div{background:rgba(30,41,59,.88);border:1px solid var(--glass-line);border-radius:10px;padding:8px 14px;text-align:center;animation:toast-life 3.5s both}
+@keyframes toast-life{
+ from{opacity:0;transform:translate3d(0,-6px,0)}
+ 7%,94%{opacity:1;transform:translate3d(0,0,0)}
+ to{opacity:0;transform:translate3d(0,-4px,0)}
+}
 #modes button{position:relative}
 .ach{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;background:#ffffff05;font-size:13px}
 .ach i{font-style:normal;font-size:24px;filter:grayscale(1);opacity:.45}
 .ach b{color:var(--muted)}.ach small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
-.ach.got{border-color:var(--gold);background:linear-gradient(135deg,#f59e0b26,#0ea5e91f)}
+.ach.got{border-color:var(--gold);background:linear-gradient(135deg,#60a5fa26,#0ea5e91f)}
 .ach.got i{filter:none;opacity:1}.ach.got b{color:var(--text)}
-#questBtn.ready::after{content:'';position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+#questBtn.ready::after{content:'';position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:var(--green)}
 .quest{background:#ffffff08;border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:6px;font-size:13px}
 .quest small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
 .quest .bar{background:#ffffff1a}.quest .bar i{background:var(--cyan)}
@@ -202,12 +208,14 @@ body:has(#modal.impact:not(.hidden)) #sheet{visibility:hidden}
  #tip{right:calc(var(--safe-right) + 96px);max-height:calc(100dvh - var(--rail-top) - var(--safe-bottom) - 12px);overflow:auto}
 }
 @media(prefers-reduced-motion:reduce){
- #sheet,#card,#toast div{animation:none}
+ #sheet,#card{animation:none}
+ #toast>div{animation-name:toast-fade}
  .act{transition:none}
 }
+@keyframes toast-fade{from,to{opacity:0} 7%,94%{opacity:1}}
 #tree{position:fixed;inset:0;z-index:28;display:flex;align-items:center;justify-content:center;background:#02061766}
 #tree.hidden{display:none}
-#treeWin{width:90vw;height:85vh;height:85dvh;display:flex;flex-direction:column;background:rgba(11,17,32,.74);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#treeWin{width:90vw;height:85vh;height:85dvh;display:flex;flex-direction:column;background:rgba(10,15,26,0.94);border:1px solid var(--glass-line);border-radius:16px;overflow:hidden}
 #treeHead{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
 #treeHead div{flex:1;min-width:0}#treeHead h2{margin:0;font-size:18px}#treeHead small{display:block;color:var(--muted);font-size:12px}
 #treeSci{color:#7dd3fc;white-space:nowrap}
@@ -225,6 +233,35 @@ body:has(#modal.impact:not(.hidden)) #sheet{visibility:hidden}
 .node.open{border-color:var(--cyan);box-shadow:0 0 14px #0ea5e966;cursor:pointer}
 .node.open:disabled{cursor:default;box-shadow:0 0 6px #0ea5e944}
 .node.locked{color:#8392a8;border-style:dashed;background:#0d1424}
+/* ---------- матовое стекло ---------- */
+:root{--panel:rgba(12,18,30,.56);--glass-line:rgba(255,255,255,.12)}
+.box,#modes button,#card{background:var(--panel);border:1px solid var(--glass-line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 10px 32px rgba(0,0,0,.42)}
+body.moving .box,body.moving #modes button{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(12,18,30,.68)}
+#modal{background:rgba(3,7,16,.4)}
+#card{background:rgba(12,18,30,.7)}
+#hud,#sheet,#modes,#tip,#card,#treeWin,#treeMap{contain:layout style}
+#sheetHead{background:rgba(255,255,255,.05);border-bottom-color:var(--glass-line)}
+.act,.stat,.quest,.sm,#date{background:rgba(255,255,255,.07);border-color:var(--glass-line)}
+.act.war{background:#ef444433;border-color:var(--red)}.act.good{background:#10b9812e;border-color:var(--green)}.act.nuke{background:#a855f733;border-color:var(--purple)}
+.act.gold{background:linear-gradient(135deg,#0b82b4,#2a5bd0)}.sm.on{background:var(--cyan);border-color:var(--cyan)}
+#modes button.on{border-color:var(--cyan);background:rgba(14,116,170,.55)}
+.node{background:rgba(255,255,255,.06)}.node.done{background:rgba(16,185,129,.17)}.node.locked{background:rgba(255,255,255,.025)}
+button{transition:background-color .2s ease,border-color .2s ease,box-shadow .2s ease,color .2s ease,transform .2s ease,opacity .2s ease}
+@media (hover:hover){ .act:not(:disabled):hover,.sm:not(:disabled):hover,#modes button:hover,.node.open:not(:disabled):hover,#treeClose:hover{border-color:var(--cyan);transform:translateY(-1px)} }
+#treeClose{width:36px;height:36px;border-radius:10px;border:1px solid var(--glass-line);background:rgba(255,255,255,.07)}
+#tree:not(.hidden) #treeWin,#modal:not(.hidden) #card{animation:open .2s ease}
+@keyframes open{from{opacity:0;transform:scale(.97)}}
+@media (prefers-reduced-motion:reduce){ button{transition:none} #treeWin,#card{animation:none!important} }
+#toast div[data-fly]{pointer-events:auto;cursor:pointer}
+/* ---------- премиальные панели ---------- */
+#hud,#sheet{background:rgba(10,18,34,.58);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 14px 40px rgba(0,0,0,.5)}
+#res>div{background:rgba(255,255,255,.04);border-radius:8px;padding:3px 4px;flex:1;text-align:center}
+#res b{font-size:14px;font-weight:800;letter-spacing:.2px}
+#res>div:first-child b{color:#eef6ff}
+#res>div:first-child span{font-weight:700}
+.stat{border-color:rgba(255,255,255,.14)}
+.stat b{color:#bae6fd;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+#modes button.on{background:linear-gradient(145deg,rgba(14,165,233,.5),rgba(147,197,253,.28));border-color:#93c5fd;box-shadow:0 0 0 1px #93c5fd66,0 0 16px #38bdf8aa}
 </style>
 </head>
 <body>
@@ -348,6 +385,11 @@ tree_title~Дерево технологий~Tech Tree
 tree_hint~Изучайте по стрелкам слева направо. Окно можно прокручивать и перетаскивать.~Research left to right along the arrows. Scroll or drag to look around.
 st_done~✓ Изучено~✓ Researched
 st_open~Доступно~Available
+fl_gain~+ территория~+ territory
+fl_loss~Территория потеряна~Territory lost
+fl_peace~🕊️ Мир~🕊️ Peace
+fl_income~+{0} 🪙 доход~+{0} 🪙 income
+fl_reward~{0}~{0}
 abm_half~🛰️ ПРО снизила урон вдвое~🛰️ Missile shield halved the damage
 easy~Лёгкий~Easy
 normal~Нормальный~Normal
@@ -705,11 +747,11 @@ const pairKey = (a,b) => a<b ? a+'|'+b : b+'|'+a;
 
 /* ---------- Геометрия карты. Данные атласа готовятся один раз. ---------- */
 const RAD=Math.PI/180;
-const MAP_FONT='700 12px "Segoe UI", Roboto, Arial, sans-serif';
+const MAP_FONT='600 11.5px "Segoe UI", system-ui, Roboto, Arial, sans-serif';
 const MAP_COLORS=[
-  '#247fc6','#198e96','#735dcb','#cc526e','#1d9b77','#b054ac',
-  '#4866c4','#d97656','#278eb7','#5977d7','#239eae','#c14987',
-  '#8b5ebc','#28935e','#e4a348','#388fa0','#4985d9','#368868'
+  '#4a8cc4','#3f9d94','#8174bd','#c0667e','#4ca377','#ab68a4',
+  '#617cc0','#c97f68','#4697b4','#718acb','#48a5ad','#b8658e',
+  '#9573b8','#569a6c','#c49a5c','#5c98b0','#5b90d0','#7fa05c'
 ];
 function assignColors(countries){
   // Выбираем для соседей разные оттенки, независимо от текущей проекции.
@@ -725,7 +767,7 @@ function assignColors(countries){
       let distance=1;
       for(const n of neighbors){
         const contrast=(c.r-n.r)**2+1.4*(c.g-n.g)**2+(c.b-n.b)**2;
-        distance=Math.min(distance,contrast/10500);
+        distance=Math.min(distance,contrast/5500);
       }
       if(distance>score){ best=index; score=distance; }
       if(score>=1) break;
@@ -888,8 +930,7 @@ function stops(gradient,colors){
   return gradient;
 }
 
-function mapPaint(ctx,sky,projection,globe){
-  const [x,y]=projection.translate(),r=projection.scale()*(globe?1:2.7);
+function starTile(){
   const tile=document.createElement('canvas');
   tile.width=733; tile.height=601;
   const space=tile.getContext('2d');
@@ -900,21 +941,33 @@ function mapPaint(ctx,sky,projection,globe){
     space.fillStyle=i%11===0?'#d5f5ff91':'#9aceff45';
     space.fillRect(next()*tile.width,next()*tile.height,size,size);
   }
-  const stars=sky.createPattern(tile,'repeat');
+  for(let i=0;i<14;i++){ // яркие звёзды с ореолом
+    const sx=12+next()*(tile.width-24), sy=12+next()*(tile.height-24), r=3+next()*4;
+    space.fillStyle=stops(space.createRadialGradient(sx,sy,0,sx,sy,r),[[0,'#ffffff'],[.22,i%4?'#bfe3ff99':'#ffe2b899'],[1,'#7fb8ff00']]);
+    space.fillRect(sx-r,sy-r,2*r,2*r);
+  }
+  return tile.toDataURL();
+}
+
+function mapPaint(ctx,sky,projection,globe){
+  const [x,y]=projection.translate(),r=projection.scale()*(globe?1:2.7);
   const ocean=stops(sky.createRadialGradient(x-r*.36,y-r*.46,0,x,y,r*1.12),[
-    [0,'#136389'],[.29,'#0d4875'],[.62,'#0a315e'],[.9,'#071f45'],[1,'#051532']
+    [0,'#2483ae'],[.29,'#176795'],[.62,'#104e7e'],[.9,'#0c3a66'],[1,'#0a3058']
   ]);
   const light=stops(ctx.createLinearGradient(x-r*.3,y-r*.85,x+r*.4,y+r),[
     [0,'#affbff24'],[.41,'#97dfff05'],[1,'#050c3b46']
   ]);
-  if(!globe) return {stars,ocean,light};
+  if(!globe) return {ocean,light};
   const outer=stops(sky.createRadialGradient(x,y,r*.994,x,y,r*1.22),[
-    [0,'#a5f7ff'],[.036,'#5fdfffba'],[.095,'#33adff72'],[.27,'#248dff35'],[.6,'#1b7afa0c'],[1,'#1469df00']
+    [0,'#c4f8ffd0'],[.035,'#62dcff99'],[.1,'#2f9dff4d'],[.22,'#1b7aff1a'],[.48,'#1469df00']
   ]);
   const limb=stops(ctx.createRadialGradient(x,y,r*.68,x,y,r),[
-    [0,'#03112b00'],[.58,'#0313302c'],[.83,'#06244b4b'],[.94,'#3a9ff03b'],[1,'#95eaffaf']
+    [0,'#3a9ff000'],[.72,'#3a9ff000'],[.93,'#3a9ff033'],[1,'#a8efffb0']
   ]);
-  return {stars,ocean,light,outer,limb};
+  const shade=stops(ctx.createRadialGradient(x-r*.12,y-r*.14,r*.6,x,y,r*1.02),[
+    [0,'#01041200'],[.6,'#0104120a'],[.86,'#01041226'],[1,'#01041252']
+  ]);
+  return {ocean,light,outer,limb,shade};
 }
 
 function strokePath(c,path,color,width){
@@ -1025,17 +1078,27 @@ const game = {
     this.fxCtx=$('mapFx').getContext('2d');
     this.sky=$('sky').getContext('2d');
     this.effects=makeEffectSprites();
+    const skyEl=$('sky'); skyEl.style.backgroundImage=`url(${starTile()}), ${getComputedStyle(skyEl).backgroundImage}`;
+    // если браузер сбросил графическую память, всё рисуется заново
+    for(const id of ['sky','map','mapFx']){
+      $(id).addEventListener('contextrestored',()=>{ this.effects=makeEffectSprites(); this.redrawAll(); });
+    }
+    for(const [target,event] of [[document,'visibilitychange'],[window,'pageshow'],[window,'focus']]){
+      target.addEventListener(event,()=>{ if(!document.hidden) this.redrawAll(); });
+    }
+    $('toast').addEventListener('click',e=>{ const id=e.target.closest('[data-fly]')?.dataset.fly; if(id&&!this.modalOpen){ this.select(this.N[id].alive?this.N[id].cap:id); this.flyTo(this.sel); } });
     this.reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
     this.tr=d3.zoomIdentity;
     this.globe=true; this.rot=[-30,-30]; let last=null;
     const pt=e=>e&&(e.touches?(e.touches.length===1?e.touches[0]:null):e.type==='mousemove'||e.type==='mousedown'?e:null);
     this.zoom=d3.zoom().scaleExtent([.8,16]).clickDistance(8)
+      .constrain(t=>this.globe?t:this.clampView(t))
       .on('start',e=>{
         const p=pt(e.sourceEvent); last=p&&[p.clientX,p.clientY];
         if(e.sourceEvent){ d3.select(this.cv).interrupt('spin'); this.pointer=null; }
       })
       .on('zoom',e=>{
-        if(!this.globe){ this.tr=e.transform; return; }
+        if(!this.globe){ this.tr=this.clampView(e.transform); return; }
         const k=e.transform.k, p=pt(e.sourceEvent);
         if(p&&last){
           const f=57.3/(this.proj.scale()*k);
@@ -1059,11 +1122,24 @@ const game = {
       this.cv.addEventListener(event,()=>{this.pointer=null},{passive:true});
     }
     window.addEventListener('resize',()=>{ clearTimeout(this.rz); this.rz=setTimeout(()=>{
-      if(!this.ready) return; const k=this.tr.k, g=this.proj.invert(this.tr.invert([this.W/2,this.H/2])); this.layout();
-      if(g){ const p=this.proj(g); d3.select(this.cv).call(this.zoom.transform,d3.zoomIdentity.translate(this.W/2-p[0]*k,this.H/2-p[1]*k).scale(k)); }
-      this.render() },150) });
+      if(!this.ready) return;
+      if(this.isMapCovered()) this.mapResizePending=true;
+      else this.resizeMap();
+      this.render();
+    },150) });
     try{ this.tipDone=!!localStorage.getItem('gsrt_tip_done') }catch(e){}
     this.bindUI(); this.load();
+  },
+
+  resizeMap(){
+    this.mapResizePending=false;
+    const k=this.tr.k, anchor=this.proj.invert(this.tr.invert([this.W/2,this.H/2]));
+    this.layout();
+    if(anchor){
+      const [x,y]=this.proj(anchor);
+      const tr=d3.zoomIdentity.translate(this.W/2-x*k,this.H/2-y*k).scale(k);
+      d3.select(this.cv).call(this.zoom.transform,this.clampView(tr));
+    }
   },
 
   async load(){
@@ -1110,6 +1186,9 @@ const game = {
         if(d<lim && !this.T[a].adj.includes(b)){ this.T[a].adj.push(b); if(!this.T[b].adj.includes(a)) this.T[b].adj.push(a); }
       }));
       this.fc={type:'FeatureCollection',features:this.ids.map(id=>this.T[id].f)};
+      this.iceLand={type:'FeatureCollection',features:fc.features.filter(f=>f.properties.name==='Antarctica')};
+      const inner=topojson.mesh(data,data.objects.countries,(a,b)=>a!==b);
+      this.inner={geometry:inner,lines:inner.coordinates.map(sphericalLine)};
       this.newWorld(); this.layout(); this.ready=true;
       $('loading').classList.add('hidden');
       requestAnimationFrame(t=>this.loop(t));
@@ -1155,23 +1234,47 @@ const game = {
       c.canvas.width=Math.round(this.W*scale); c.canvas.height=Math.round(this.H*scale);
     }
     const margin=Math.min(60,this.H*.2);
-    this.proj=(this.globe?d3.geoOrthographic().rotate(this.rot):d3.geoNaturalEarth1())
-      .precision(.2).fitExtent([[10,margin],[this.W-10,this.H-margin]],this.globe?{type:'Sphere'}:this.fc);
+    if(this.globe) this.proj=d3.geoOrthographic().rotate(this.rot).precision(.2).fitExtent([[10,margin],[this.W-10,this.H-margin]],{type:'Sphere'});
+    else{
+      // Меркатор, обрезанный по 82° с.ш. и 65° ю.ш.; при k=1 карта накрывает весь экран
+      const merc=lat=>Math.log(Math.tan(Math.PI/4+lat*Math.PI/360)), span=merc(82)-merc(-65);
+      const scale=Math.max(this.W/(2*Math.PI),this.H/span);
+      this.proj=d3.geoMercator().precision(.2).scale(scale).translate([this.W/2,scale*merc(82)]);
+      this.worldW=2*Math.PI*scale; this.worldX=this.W/2-this.worldW/2; this.mapH=span*scale;
+    }
+    this.zoom.scaleExtent([this.globe?.8:1,16]);
     this.sphere=new Path2D();
     if(this.globe) this.sphere.arc(...this.proj.translate(),this.proj.scale(),0,Math.PI*2);
-    else this.sphere=canvasPath(this.proj,{type:'Sphere'});
+    else this.sphere.rect(this.worldX,0,this.worldW,this.mapH);
     this.paint=mapPaint(this.ctx,this.sky,this.proj,this.globe);
+    if(!this.globe){
+      this.paint.ocean=stops(this.sky.createLinearGradient(0,0,0,this.H),[[0,'#11497a'],[.45,'#1a6597'],[1,'#0f416e']]);
+      this.paint.light=stops(this.ctx.createLinearGradient(0,0,0,this.mapH),[[0,'#affbff1c'],[.45,'#97dfff05'],[1,'#050c3b38']]);
+    }
     this.hover.clear(); this.pointer=null; this.hoverId=null; this.cv.classList.remove('pointing');
     this.lastTransform=null; this.skyTransform=null; this.panCache=null;
     this.lastPointer=null; this.labelsDirty=true;
     this.project();
-    let k=1;
+    let view=d3.zoomIdentity;
     if(!this.globe){
-      const b=d3.geoPath(this.proj).bounds(this.fc);
-      k=Math.max(1,Math.min(3.5,this.H*.55/(b[1][1]-b[0][1])));
+      const own=this.sel||(this.player&&this.N[this.player].cap), k=1.8;
+      const [x,y]=this.proj(own?this.T[own].center:[30,42]);
+      view=this.clampView(d3.zoomIdentity.translate(this.W/2-x*k,this.H/2-y*k).scale(k));
     }
-    d3.select(this.cv).call(this.zoom.transform,d3.zoomIdentity.translate(this.W/2*(1-k),this.H/2*(1-k)).scale(k));
-    this.zoom.translateExtent([[-this.W*.3,-this.H*.3],[this.W*1.3,this.H*1.3]]);
+    d3.select(this.cv).call(this.zoom.transform,view);
+  },
+
+  clampView(t){
+    let {k,x,y}=t;
+    if(k<1){ x=this.W/2-(this.W/2-x)/k; y=this.H/2-(this.H/2-y)/k; k=1; }
+    const top=Math.min(0,Math.max(this.H-this.mapH*k,y));
+    const left=Math.min(-this.worldX*k,Math.max(this.W-(this.worldX+this.worldW)*k,x));
+    return k===t.k&&left===t.x&&top===t.y?t:d3.zoomIdentity.translate(left,top).scale(k);
+  },
+  redrawAll(){
+    if(!this.ready) return;
+    this.skyTransform=null; this.lastTransform=null; this.panCache=null;
+    this.terrainDirty=true; this.dirty=true; this.labelsDirty=true;
   },
 
   setMapScale(scale){
@@ -1200,9 +1303,12 @@ const game = {
       }
       if(t.p) this.visible.push(t);
     }
+    this.land=new Path2D(); for(const t of this.visible) this.land.addPath(t.p);
+    this.iceCap=canvasPath(this.proj,this.iceLand);
+    this.borderAll=view?view.lines(this.inner.lines):canvasPath(this.proj,this.inner.geometry);
     this.grid=view?view.lines(this.gridLines):canvasPath(this.proj,this.graticule);
     this.shore=view?view.lines(this.coast.lines):canvasPath(this.proj,this.coast.geometry);
-    this.dirty=false; this.bordersDirty=true; this.terrainDirty=true; this.labelsDirty=true;
+    this.viewVersion=(this.viewVersion||0)+1; this.dirty=false; this.bordersDirty=true; this.terrainDirty=true; this.labelsDirty=true;
   },
 
 flyTo(id){
@@ -1210,15 +1316,15 @@ flyTo(id){
 if(this.globe){
 const to=[-t.center[0],Math.max(-80,Math.min(80,-t.center[1]))], from=this.rot.slice();
 to[0]=from[0]+((to[0]-from[0])%360+540)%360-180;
-d3.select(this.cv).transition('spin').duration(900).tween('rot',()=>{ const i=d3.interpolate(from,to); return u=>{this.rot=i(u); this.dirty=true}; });
-d3.select(this.cv).transition().duration(900).call(this.zoom.scaleTo,Math.max(1.6,this.tr.k));
+d3.select(this.cv).transition('spin').duration(500).tween('rot',()=>{ const i=d3.interpolate(from,to); return u=>{this.rot=i(u); this.dirty=true}; });
+d3.select(this.cv).transition().duration(500).call(this.zoom.scaleTo,Math.max(1.6,this.tr.k));
 return;
 }
 const size=Math.max(t.b[1][0]-t.b[0][0],t.b[1][1]-t.b[0][1],8);
     const k=Math.max(1.5,Math.min(9,Math.min(this.W,this.H)*.4/size));
     const cy=this.W<768?this.H*.34:this.H/2;
-    d3.select(this.cv).transition().duration(900).ease(d3.easeCubicInOut)
-      .call(this.zoom.transform,d3.zoomIdentity.translate(this.W/2-t.x*k,cy-t.y*k).scale(k));
+    d3.select(this.cv).transition().duration(500).ease(d3.easeCubicInOut)
+      .call(this.zoom.transform,this.clampView(d3.zoomIdentity.translate(this.W/2-t.x*k,cy-t.y*k).scale(k)));
   },
 
   /* ---------- расчёты ---------- */
@@ -1305,7 +1411,7 @@ const size=Math.max(t.b[1][0]-t.b[0][0],t.b[1][1]-t.b[0][1],8);
       this.setSpeed(0); SFX.siren(); this.flyTo(A.cap);
       this.modal({color:'var(--red)',title:L('attack'),
         html:L('attack_h',this.tag(a),fmt(this.power(a)),fmt(this.power(d))),
-        buttons:[{t:L('fight'),c:'war',f:()=>{this.select(this.N[a].cap);this.setSpeed(1)}},{t:L('prepare'),f:()=>{this.setSpeed(0);this.tab='army';this.select(this.N[d].cap)}}]});
+        buttons:[{t:L('fight'),c:'war',f:()=>{this.select(this.N[a].cap);this.flyTo(this.sel);this.setSpeed(1)}},{t:L('prepare'),f:()=>{this.setSpeed(0);this.tab='army';this.select(this.N[d].cap);this.flyTo(this.sel)}}]});
     }
     return true;
   },
@@ -1317,6 +1423,7 @@ const size=Math.max(t.b[1][0]-t.b[0][0],t.b[1][1]-t.b[0][1],8);
   makePeace(w,payer,taker,share){
     const i=this.wars.indexOf(w); if(i<0) return;
     this.wars.splice(i,1);
+    const ps=this.side(w,this.player); if(ps) this.float(this.N[ps>0?w.d:w.a].cap,'fl_peace','#e2f4ff');
     let sum=0;
     if(share){ sum=Math.floor(this.N[payer].gold*share); this.N[payer].gold-=sum; this.N[taker].gold+=sum; }
     [w.a,...w.aa].forEach(x=>[w.d,...w.da].forEach(y=>{this.truce[pairKey(x,y)]=this.day+180}));
@@ -1377,7 +1484,7 @@ const size=Math.max(t.b[1][0]-t.b[0][0],t.b[1][1]-t.b[0][1],8);
       if(abm) this.burst(e,'#73eaff',30);
       this.fx.push({type:'blast',at:e,t:0,dur:thermo?3.6:2.4});
       this.burst(e,'#ffdf88',thermo?130:60);
-      if(this.onScreen(e)&&!this.reduceMotion.matches) this.shake=6;
+      if(this.onScreen(e)&&!this.reduceMotion.matches) this.shake=9;
       if(involved){ SFX.boom(); report(); }
     }});
     // ответный удар
@@ -1399,6 +1506,10 @@ if(this.player&&!this.modalOpen&&this.N[this.player].alive){ if(!this.dueChain()
 this.ids.forEach(id=>{ const t=this.T[id]; if(t.unrest>0) t.unrest=Math.max(0,t.unrest-.005) });
     const alive=this.ids.filter(id=>this.N[id].alive);
     this.collectDailyIncome(alive);
+    if(this.day%30===0&&this.player&&this.N[this.player].alive){
+      const net=(this.income(this.player)-this.upkeep(this.player))*30;
+      if(net>0) this.float(this.N[this.player].cap,'fl_income','#bae6fd',fmt(net));
+    }
     if(this.day%10===0){
       for(const k in this.rel){ if(!this.ally[k]) this.rel[k]*=.985 }
     }
@@ -1459,6 +1570,7 @@ this.ids.forEach(id=>{ const t=this.T[id]; if(t.unrest>0) t.unrest=Math.max(0,t.
 
   capture(win,lose,land,w){
     const t=this.T[land], loser=this.N[lose], W=this.N[win];
+    if(win===this.player) this.float(land,'fl_gain','#34d399'); else if(lose===this.player) this.float(land,'fl_loss','#f87171');
     if(!t||t.owner!==lose) return;
     t.owner=win; this.mapVersion++; this.borderMeshes=null; t.unrest=1; t.rv=0;
     if(w){ this.warStat(w).got.push([land,this.side(w,win)]); this.addLoss(w,lose,this.power(lose)*(this.lands(lose).length?.15:1)); }
@@ -1470,7 +1582,7 @@ this.ids.forEach(id=>{ const t=this.T[id]; if(t.unrest>0) t.unrest=Math.max(0,t.
     if(rest.length){
       loser.inf*=.85; loser.arm*=.85; loser.air*=.85; // вместе с землёй теряется часть армии
       if(loser.cap===land){ const loot=Math.floor(loser.gold*.3); loser.gold-=loot; W.gold+=loot; loser.cap=rest.sort((a,b)=>this.T[b].inc-this.T[a].inc)[0]; }
-      if(mine) this.toast(L(win===this.player?'yours':'lost',t.name));
+      if(mine) this.toast(L(win===this.player?'yours':'lost',t.name),land);
       return;
     }
     // полная капитуляция
@@ -1659,7 +1771,7 @@ this.ids.forEach(id=>{ const t=this.T[id]; if(t.unrest>0) t.unrest=Math.max(0,t.
   },
   claimQuest(i){
     const q=this.quests[i]; if(!q||!q.done||q.wait) return;
-    const P=this.N[this.player]; P.gold+=q.g; P.sci+=q.s;
+    const P=this.N[this.player]; P.gold+=q.g; P.sci+=q.s; this.float(P.cap,'fl_reward','#bae6fd',`+${fmt(q.g)} 🪙 +${fmt(q.s)} 🔬`);
     this.quests[i]={wait:Date.now()+12*3600e3}; this.achCount('claim');
     SFX.buy(); this.sparkAt(P.cap);
   },
@@ -1687,7 +1799,7 @@ this.ids.forEach(id=>{ const t=this.T[id]; if(t.unrest>0) t.unrest=Math.max(0,t.
     if(a==='unit'){ const c=this.uCost(me,arg), q=this.qty||Math.floor(P.gold/c); if(q<1||P.gold<q*c) return; P.gold-=q*c; P[arg]+=q; this.qAdd(arg,q); SFX.buy(); this.sparkAt(P.cap); }
     if(a==='fac'){ const c=this.facCost(me); if(P.gold<c) return; P.gold-=c; P.fac++; this.qAdd('fac'); SFX.buy(); this.sparkAt(P.cap); }
     if(a==='lab'){ const c=this.labCost(me); if(P.gold<c) return; P.gold-=c; P.lab++; this.qAdd('lab'); SFX.buy(); this.sparkAt(P.cap); }
-    if(a==='tech'){ const t=TECHS[arg]; if(P.tech[arg]||(t.req&&!P.tech[t.req])||P.sci<t.c) return; P.sci-=t.c; P.tech[arg]=1; if(arg==='nuke') P.nuk++; SFX.peace(); this.say('n_tech',['#'+arg],true); this.qAdd('tech'); }
+    if(a==='tech'){ const t=TECHS[arg]; if(P.tech[arg]||(t.req&&!P.tech[t.req])||P.sci<t.c) return; P.sci-=t.c; P.tech[arg]=1; if(arg==='nuke') P.nuk++; SFX.peace(); this.say('n_tech',['#'+arg],true); this.qAdd('tech'); this.renderTree(); }
     if(a==='warhead'){ const c=this.nukeCost(me); if(P.gold<c||!P.tech.nuke) return; P.gold-=c; P.nuk++; this.qAdd('warhead'); SFX.buy(); }
     if(a==='war'&&this.truce[pairKey(me,o)]>this.day) return this.toast(L('truce_left',this.truce[pairKey(me,o)]-this.day));
     if(a==='war'&&o!==me&&this.N[o]?.alive&&this.reachable(me,o)) this.confirm(L('war_q'),`<p>${L('target',this.tag(o))}</p>${this.estimateHtml(o)}<p class="note">${L(this.ally[pairKey(me,o)]||this.pact[pairKey(me,o)]>this.day?'betray':'mayjoin')}</p>`,()=>{ if(this.declareWar(me,o)){SFX.siren();this.setSpeed(this.speed||1)} });
@@ -1731,7 +1843,7 @@ this.ids.forEach(id=>{ const t=this.T[id]; if(t.unrest>0) t.unrest=Math.max(0,t.
     if(this.qUpdate()) this.save();
     this.render(); this.flyTo(this.sel);
   },
-  restart(){ this.closeTree(); $('toast').innerHTML=''; this.wipe(); this.newWorld(); this.showTip(); ['hud','modes','sheet'].forEach(x=>$(x).classList.add('hidden')); this.startScreen(); },
+  restart(){ this.closeTree(); this.clearToasts(); this.wipe(); this.newWorld(); this.showTip(); ['hud','modes','sheet'].forEach(x=>$(x).classList.add('hidden')); this.startScreen(); },
 
   startScreen(){
     const s=this.readSave();
@@ -1945,10 +2057,37 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
     button.setAttribute('aria-expanded',String(!collapsed));
     this.labelButton(button,L(collapsed?'panel_show':'panel_hide'));
   },
-  toast(t){ const box=$('toast'), e=document.createElement('div'); e.innerHTML=t; box.appendChild(e); while(box.children.length>3) box.firstChild.remove(); setTimeout(()=>e.remove(),3500) },
+  toastTimers:new WeakMap(),
+  removeToast(node){
+    clearTimeout(this.toastTimers.get(node));
+    this.toastTimers.delete(node);
+    node.remove();
+  },
+  clearToasts(){
+    const box=$('toast');
+    while(box.firstElementChild) this.removeToast(box.firstElementChild);
+  },
+  toast(t,fly){
+    const box=$('toast'), node=document.createElement('div');
+    node.innerHTML=t;
+    if(fly) node.dataset.fly=fly;
+    while(box.children.length>=3) this.removeToast(box.firstElementChild);
+    node.addEventListener('animationend',()=>this.removeToast(node),{once:true});
+    this.toastTimers.set(node,setTimeout(()=>this.removeToast(node),3800));
+    box.appendChild(node);
+  },
   // всплывающие сообщения только о событиях, касающихся нашей страны
   say(k,a,mine){ const me=this.player; if(!me||!(mine||a.includes('@'+me))) return;
-    this.toast(L(k,...a.map(x=>x[0]==='@'?this.tag(x.slice(1)):x[0]==='#'?L(x.slice(1)):x))) },
+    this.toast(L(k,...a.map(x=>x[0]==='@'?this.tag(x.slice(1)):x[0]==='#'?L(x.slice(1)):x)), (a.find(x=>x[0]==='@'&&x!=='@'+me)||'').slice(1)) },
+  // Индикаторы на карте рисуются на Canvas, без элементов DOM и размытия.
+  float(id,key,color,arg=''){
+    const at=this.T[id]; if(!at) return;
+    const active=this.fx.filter(f=>f.type==='float');
+    if(active.length>=3) this.fx.splice(this.fx.indexOf(active.shift()),1);
+    const taken=active.filter(f=>f.at===at).map(f=>f.row);
+    const row=[0,1,2].find(slot=>!taken.includes(slot));
+    this.fx.push({type:'float',at,key,color,arg,row,t:0,dur:2.2});
+  },
 
   langScreen(){ this.modal({title:'🌍 IRON GLOBE',html:'<p>Choose your language / Выберите язык</p>',buttons:[['ru',flag('ru')+'Русский'],['en',flag('gb')+'English']].map(([l,t])=>({t,f:()=>{this.setLang(l);this.startScreen()}}))}) },
   setLang(l){ LANG=l; try{localStorage.setItem('gsrt_lang',l)}catch(e){} this.applyLang() },
@@ -1960,7 +2099,8 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
     document.querySelectorAll('[data-sec]').forEach(b=>this.labelButton(b,L('t_'+b.dataset.sec)));
     document.querySelectorAll('[data-speed]').forEach(b=>this.labelButton(b,+b.dataset.speed?L('speed_ui',b.dataset.speed):L('pause_ui')));
     this.labelMapButton(); this.labelPanelButton();
-    this.lastHtml=''; $('toast').innerHTML=''; this.showTip(); if(this.ready) this.render();
+    this.lastHtml=''; this.clearToasts(); this.showTip();
+    if(this.ready){ this.renderTree(); this.render(); }
   },
   menu(){ this.modal({title:L('menu'),buttons:[{t:L('back'),c:'good'},{t:L(SFX.muted?'snd_off':'snd_on'),f:()=>{this.toggleSound();this.menu()}},{t:L('settings'),f:()=>this.settings()},{t:L('donate'),f:()=>this.donate()},{t:L('restart'),c:'war',f:()=>this.confirm(L('wipe_q'),'',()=>this.restart())}]}) },
   settings(){ this.modal({title:L('settings'),html:`<p>${L('lang_h')}</p>`,buttons:[...['ru','en'].map(l=>({t:l==='ru'?flag('ru')+'Русский':flag('gb')+'English',c:LANG===l?'good':'',f:()=>{this.setLang(l);this.settings()}})),{t:L('close')}]}) },
@@ -1986,6 +2126,7 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
       return;
     }
     this.modalOpen=true; // пока окно открыто, время стоит
+    this.modalImpact=!!m.impact;
     const c=$('card'); c.style.borderColor=m.color||'var(--cyan)';
     c.innerHTML=`<h2 id="dialogTitle" style="color:${m.color||'var(--text)'}">${m.title}</h2>${m.html||''}`;
     m.buttons.forEach(b=>{ const e=document.createElement('button'); e.className='act '+(b.c||''); e.innerHTML=b.t; e.disabled=!!b.off;
@@ -2002,13 +2143,31 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
   },
 
   // кнопки 🏭 ⚔️ 🔬: своё меню на каждый раздел, повторное нажатие закрывает
-  openTree(){ SFX.click(); $('tree').classList.remove('hidden'); this.treeHtml=''; this.renderTree(); $('treeClose').focus(); },
-  closeTree(){ $('tree').classList.add('hidden') },
+  openTree(){
+    if(!this.player) return;
+    SFX.click(); this.treeOpen=true;
+    $('tree').classList.remove('hidden'); this.renderTree(); $('treeClose').focus();
+  },
+  closeTree(){ this.treeOpen=false; $('tree').classList.add('hidden') },
+  isMapCovered(){ return this.treeOpen||(this.modalOpen&&!this.modalImpact) },
+  updateTreeScience(){
+    if(!this.treeOpen||!this.player) return;
+    const P=this.N[this.player];
+    if(this.treeScience===P.sci) return;
+    this.treeScience=P.sci;
+    const science=$('treeSci'), text=`🔬 ${fmt(P.sci)}`;
+    if(science.textContent!==text) science.textContent=text;
+    for(const button of this.treeButtons){
+      const key=button.dataset.arg, tech=TECHS[key];
+      const disabled=!!(P.tech[key]||(tech.req&&!P.tech[tech.req])||P.sci<tech.c);
+      if(button.disabled!==disabled) button.disabled=disabled;
+    }
+  },
   renderTree(){
-    if($('tree').classList.contains('hidden')||!this.player) return;
+    if(!this.treeOpen||!this.player) return;
     const P=this.N[this.player];
     $('treeTitle').textContent=L('tree_title'); $('treeHint').textContent=L('tree_hint');
-    $('treeSci').textContent=`🔬 ${fmt(P.sci)}`; $('treeClose').setAttribute('aria-label',L('close'));
+    $('treeClose').setAttribute('aria-label',L('close'));
     let lines='', nodes='';
     Object.entries(BRANCHES).forEach(([br,list],row)=>{
       const y=10+row*156;
@@ -2020,10 +2179,11 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
       });
     });
     const h=`<svg width="1180" height="636" aria-hidden="true">${lines}</svg>${nodes}`;
-    if(h===this.treeHtml) return;
-    this.treeHtml=h;
     const map=$('treeMap'), arg=map.contains(document.activeElement)&&document.activeElement.dataset.arg;
     map.innerHTML=h;
+    this.treeButtons=map.querySelectorAll('.node');
+    this.treeScience=null;
+    this.updateTreeScience();
     if(arg) (map.querySelector(`[data-arg="${arg}"]:not(:disabled)`)||$('treeClose')).focus();
   },
   treeEvents(){
@@ -2051,7 +2211,7 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
   },
 
   render(){
-    this.renderTree();
+    this.updateTreeScience();
     this.renderHud();
     const sheet=$('sheet');
     const own=!!this.player&&!!this.sel&&this.T[this.sel].owner===this.player;
@@ -2196,7 +2356,7 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
   },
 
   hitTest(point,snap){
-    const [x,y]=this.tr.invert(point),c=this.ctx;
+    const [x,y]=this.tr.invert(point), c=this.ctx;
     const at={left:x,top:y,right:x,bottom:y};
     c.save(); c.setTransform(1,0,0,1,0,0);
     let hit=null,best=(16/this.tr.k)**2;
@@ -2248,7 +2408,7 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
       this.fx.push({type:'p',at,x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,color,t:0,dur:rnd(.5,1.3)});
     }
   },
-  sparkAt(id){ this.burst(this.T[id],'#fde68a',14) },
+  sparkAt(id){ this.burst(this.T[id],'#bae6fd',14) },
 
   loop(ts){
     const dt=Math.min(.1,(ts-(this.last||ts))/1000); this.last=ts;
@@ -2259,7 +2419,24 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
       while(this.acc>=1&&!this.modalOpen&&this.speed){ this.acc-=1; this.tick(); ran=true; this.tipTick(); if(this.tipOpen){ this.acc=0; break; } }
       if(ran&&!this.holding) this.render();
     }
-    if(!document.hidden) this.draw(ts/1000,dt);
+    if(!document.hidden){
+      if(this.isMapCovered()){
+        if(!this.mapWasCovered){
+          this.pointer=null;
+          this.hover.clear();
+          this.hoverId=null;
+          this.lastPointer=null;
+          this.cv.classList.remove('pointing');
+        }
+        this.mapWasCovered=true;
+      }else{
+        if(this.mapResizePending) this.resizeMap();
+        if(this.mapWasCovered) this.labelsDirty=true;
+        this.mapWasCovered=false;
+        this.draw(ts/1000,dt);
+      }
+      this.advanceEffects(dt);
+    }
     requestAnimationFrame(t=>this.loop(t));
   },
 
@@ -2297,14 +2474,13 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
     clearCanvas(c);
     const scale=c.canvas.width/this.W;
     c.setTransform(scale,0,0,scale,0,0);
-    c.fillStyle=this.paint.stars; c.fillRect(0,0,this.W,this.H);
+    if(!this.globe){ c.fillStyle=ocean; c.fillRect(0,0,this.W,this.H); this.skyTransform=this.tr; return; }
     this.setCamera(c,scale);
     if(outer){
       const [x,y]=this.proj.translate(), r=this.proj.scale()*1.22;
       c.fillStyle=outer; c.fillRect(x-r,y-r,2*r,2*r);
     }
     c.fillStyle=ocean; c.fill(this.sphere);
-    if(!this.globe) strokePath(c,this.sphere,'#68bde850',1/this.tr.k);
     this.skyTransform=this.tr;
   },
 
@@ -2335,34 +2511,56 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
 
   paintTerrain(c,padX=0,padY=0){
     const {k,x,y}=this.tr;
-    const bounds={left:(-x-padX-6)/k,top:(-y-padY-6)/k,right:(this.W-x+padX+6)/k,bottom:(this.H-y+padY+6)/k};
     this.updateBorders();
     clearCanvas(c);
+    const bounds={left:(-x-padX-6)/k,top:(-y-padY-6)/k,right:(this.W-x+padX+6)/k,bottom:(this.H-y+padY+6)/k};
     this.setCamera(c,this.mapScale,padX,padY);
-    strokePath(c,this.grid,'#89dafa39',.68/k);
-    if(!this.moving) strokePath(c,this.shore,'#2ac9ff1c',6/k);
-    strokePath(c,this.shore,'#54dcff36',3/k);
+    if(!this.globe) strokePath(c,this.grid,'#89dafa39',.68/k);
+    // континентальный шельф и падающая тень
+    if(!this.moving) strokePath(c,this.shore,'#5fd6e012',14/k);
+    strokePath(c,this.shore,'#67dede1c',8/k);
+    if(!this.moving){
+      strokePath(c,this.shore,'#8ceee426',4/k);
+      c.translate(3/k,5/k); c.fillStyle='#00061438'; c.fill(this.land); c.translate(-3/k,-5/k);
+    }
     for(const t of this.visible){
       if(!visibleAt(t,bounds)) continue;
       c.fillStyle=this.color(t.owner);
       c.fill(t.p);
       if(t.owner!==t.id) strokePath(c,t.p,c.fillStyle,.9/k);
     }
-    c.fillStyle=this.paint.light; c.fill(this.sphere);
-    strokePath(c,this.borderPath,'#071934e6',1.1/k);
-    strokePath(c,this.shore,'#99edffbd',.92/k);
+    if(!this.moving){ // объём стран: темнее у границы, светлее к центру (один clip на всю сушу)
+      const w=Math.min(8,3+k);
+      c.save(); c.clip(this.land);
+      strokePath(c,this.borderAll,'#0a1c3622',w/k); strokePath(c,this.shore,'#0a1c3622',w/k);
+      c.restore();
+    }
+    c.fillStyle='#dfeefab3'; c.fill(this.iceCap);
+    strokePath(c,this.borderPath,'#122c4ab0',.85/k);
+    strokePath(c,this.shore,'#d4f1fa80',.7/k);
     if(this.myBorder){
-      strokePath(c,this.myBorder,'#07294a9e',3.2/k);
-      strokePath(c,this.myBorder,'#56eeff',1.65/k);
+      strokePath(c,this.myBorder,'#0c2d4a66',2.4/k);
+      strokePath(c,this.myBorder,'#b9e6f5cc',1.2/k);
     }
     if(this.globe){
+      c.fillStyle=this.paint.shade; c.fill(this.sphere);
       c.fillStyle=this.paint.limb; c.fill(this.sphere);
+      strokePath(c,this.sphere,'#52cfff45',5/k);
       strokePath(c,this.sphere,'#bef7fff0',1.05/k);
     }
   },
 
   highlight(c,k){
     c.save();
+    const focus=this.T[this.hoverId||this.sel], me=focus?.owner, wars=me?this.warsOf(me):[];
+    if(wars.length){
+      const foes=new Set(), friends=new Set(this.allies(me));
+      for(const w of wars){ const mine=this.side(w,me); for(const n of [w.a,w.d,...w.aa,...w.da]) if(n!==me) (this.side(w,n)===mine?friends:foes).add(n); }
+      for(const t of this.visible){
+        const color=foes.has(t.owner)?'#ff4d4d':friends.has(t.owner)?'#3ee6b0':null;
+        if(color){ strokePath(c,t.p,color+'40',6/k); strokePath(c,t.p,color,2/k); }
+      }
+    }
     for(const [id,alpha] of this.hover){
       const path=this.T[id].p;
       if(!path||id===this.sel) continue;
@@ -2371,13 +2569,13 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
       strokePath(c,path,'#bdfbffcf',1.55/k);
     }
     const path=this.sel&&this.T[this.sel].p;
-    if(path){
+    if(path){ // двойной золотисто-белый контур
       c.globalAlpha=1;
-      c.fillStyle='#defaff2b'; c.fill(path);
-      strokePath(c,path,'#32dcff34',9/k);
-      strokePath(c,path,'#46ecff99',5.1/k);
-      strokePath(c,path,'#073c5df0',3.5/k);
-      strokePath(c,path,'#f6ffff',1.65/k);
+      c.fillStyle='#ffffff30'; c.fill(path);
+      strokePath(c,path,'#bfe3ff2e',11/k);
+      strokePath(c,path,'#d6ecff',5.4/k);
+      strokePath(c,path,'#17213a',3.2/k);
+      strokePath(c,path,'#fffaf0',1.4/k);
     }
     c.restore();
   },
@@ -2399,7 +2597,7 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
       if(scale!==this.mapScale) this.setMapScale(scale);
       this.terrainDirty=true;
     }
-    if(!this.skyTransform||this.skyTransform.k!==this.tr.k||(!this.globe&&changed)) this.drawOcean();
+    if(!this.skyTransform||(this.globe&&this.skyTransform.k!==this.tr.k)) this.drawOcean();
     const repaint=moved||ownership||this.terrainDirty;
     if(repaint) this.drawTerrain();
     if(!repaint&&!uiChanged&&!animated&&!frontsChanged&&!this.wasAnimated&&!hoverChanged&&!this.labelsDirty) return;
@@ -2412,7 +2610,7 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
     this.setCamera(c,this.dpr);
     this.drawFronts(c,k,time,dt);
     this.highlight(c,k);
-    this.drawEffects(c,k,dt);
+    this.drawEffects(c,k);
     if(repaint||uiChanged||this.labelsDirty) this.layoutLabels();
     this.drawLabels(c);
   },
@@ -2442,6 +2640,55 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
     return state;
   },
 
+  // общая граница сторон войны; пересчёт только при захвате, проекция только при повороте
+  frontLine(w){
+    this.lines??=new WeakMap();
+    const key=this.mapVersion+':'+w.a+w.d+w.aa+'/'+w.da;
+    let st=this.lines.get(w);
+    if(!st||st.key!==key){
+      const own=g=>this.T[g.properties.name]?.owner;
+      const coords=topojson.mesh(this.topo,this.topo.objects.countries,(a,b)=>a!==b&&this.side(w,own(a))*this.side(w,own(b))===-1).coordinates;
+      const longest=coords.reduce((m,l)=>l.length>m.length?l:m,[]);
+      st={key,coords,lines:coords.map(sphericalLine),mid:longest.length?d3.geoInterpolate(longest[(longest.length-1)>>1],longest[longest.length>>1])(.5):null};
+      this.lines.set(w,st);
+    }
+    if(st.view!==this.viewVersion){
+      st.view=this.viewVersion;
+      st.path=this.view?this.view.lines(st.lines):canvasPath(this.proj,{type:'MultiLineString',coordinates:st.coords});
+    }
+    return st;
+  },
+  drawFrontLine(c,k,time,dt,w,src,t){
+    const st=this.frontLine(w);
+    if(!st.mid) return false;
+    strokePath(c,st.path,'#ff3d1f40',7/k);
+    strokePath(c,st.path,'#ff681e',2.6/k);
+    c.setLineDash([5/k,6/k]); c.lineDashOffset=-time*16/k;
+    strokePath(c,st.path,'#ffe9b0',1.3/k); c.setLineDash([]);
+    if(this.speed&&!this.modalOpen&&!this.reduceMotion.matches&&Math.random()<dt*.55&&this.fx.filter(f=>f.type==='flash').length<6){
+      const line=st.coords[Math.floor(Math.random()*st.coords.length)], i=Math.floor(Math.random()*(line.length-1));
+      const coords=d3.geoInterpolate(line[i],line[i+1])(Math.random());
+      this.fx.push({type:'flash',coords,vector:unitVector(coords),t:0,dur:rnd(.45,.9)});
+    }
+    // маркер: куда идёт наступление и сколько захвачено
+    if(this.view&&this.view.depth(unitVector(st.mid))<0) return true;
+    const [x,y]=this.proj(st.mid), a=Math.atan2(t.y-src.y,t.x-src.x), mine=this.player?this.side(w,this.player)*w.p:0;
+    const color=mine>0?'#34d399':mine<0?'#f87171':'#fb923c';
+    c.save(); c.translate(x,y); c.scale(1/k,1/k);
+    c.save(); c.rotate(a); c.strokeStyle=color; c.lineWidth=2.6;
+    for(let i=0;i<3;i++){
+      const u=(time*.9+i/3)%1, d=8+u*18;
+      c.globalAlpha=1-u; c.beginPath(); c.moveTo(d-4,-5); c.lineTo(d+1,0); c.lineTo(d-4,5); c.stroke();
+    }
+    c.restore();
+    c.fillStyle='#0c121ee6'; c.fillRect(-18,-9,36,18);
+    c.strokeStyle=color; c.lineWidth=1.2; c.strokeRect(-18,-9,36,18);
+    c.fillStyle='#fff'; c.font=MAP_FONT; c.textAlign='center'; c.textBaseline='middle';
+    c.fillText(Math.round(Math.abs(w.p))+'%',0,1);
+    c.restore();
+    return true;
+  },
+
   drawFronts(c,k,time,dt){
     this.frontsVisible=false;
     this.frontCount=this.wars.length; this.frontDay=this.day;
@@ -2456,21 +2703,22 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
       c.beginPath(); c.arc(e[0],e[1],rad,0,6.283); c.fillStyle=this.color(att); c.globalAlpha=.85; c.fill(); c.globalAlpha=1;
       c.setLineDash([7/k,4/k]); c.lineDashOffset=-time*18/k; c.lineWidth=5/k; c.strokeStyle='#fecaca'; c.stroke();
       c.restore();
-      c.setLineDash([]); c.strokeStyle=`rgba(239,68,68,${.55+.45*Math.sin(time*5)})`; c.lineWidth=1.8/k; c.stroke(t.p);
+      c.setLineDash([]); strokePath(c,t.p,'#ef44448c',1.35/k);
       // дуга удара с бегущими шевронами
-      const cx=(src.x+t.x)/2, cy=(src.y+t.y)/2-Math.hypot(t.x-src.x,t.y-src.y)*.3;
-      c.beginPath(); c.moveTo(src.x,src.y); c.quadraticCurveTo(cx,cy,t.x,t.y);
+      const sx=src.x;
+      const cx=(sx+t.x)/2, cy=(src.y+t.y)/2-Math.hypot(t.x-sx,t.y-src.y)*.3;
+      c.beginPath(); c.moveTo(sx,src.y); c.quadraticCurveTo(cx,cy,t.x,t.y);
       c.strokeStyle='#ef444466'; c.lineWidth=4/k; c.stroke();
       for(let i=0;i<4;i++){
         const u=(time*.5+i/4)%1, q=1-u;
-        const x=q*q*src.x+2*q*u*cx+u*u*t.x, y=q*q*src.y+2*q*u*cy+u*u*t.y;
-        const a=Math.atan2(2*q*(cy-src.y)+2*u*(t.y-cy),2*q*(cx-src.x)+2*u*(t.x-cx)), s=6/k;
+        const x=q*q*sx+2*q*u*cx+u*u*t.x, y=q*q*src.y+2*q*u*cy+u*u*t.y;
+        const a=Math.atan2(2*q*(cy-src.y)+2*u*(t.y-cy),2*q*(cx-sx)+2*u*(t.x-cx)), s=6/k;
         c.beginPath(); c.moveTo(x-Math.cos(a-.6)*s,y-Math.sin(a-.6)*s); c.lineTo(x,y); c.lineTo(x-Math.cos(a+.6)*s,y-Math.sin(a+.6)*s);
         c.strokeStyle='#fca5a5'; c.lineWidth=2.2/k; c.stroke();
       }
       const midY=(cy+(src.y+t.y)/2)/2;
       c.drawImage(this.effects.swords,cx-11/k,midY-11/k,22/k,22/k);
-      if(this.speed&&!this.modalOpen&&Math.random()<dt*3) this.burst(t,'#fb923c',4,8);
+      if(!this.drawFrontLine(c,k,time,dt,w,src,t)&&this.speed&&!this.modalOpen&&Math.random()<dt*2) this.burst(t,'#fb923c',4,8);
     });
 
   },
@@ -2483,26 +2731,36 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
 
   layoutLabels(){
     const {k,x,y}=this.tr, labels=[];
+    const fade=v=>Math.max(0,Math.min(1,v));
     const add=t=>{
       if(!t?.vis||!t.b||!t.p) return;
       const nation=this.N[t.owner];
       if(!nation.alive||nation.cap!==t.id) return;
       const focus=t.id===this.sel||t.owner===this.player;
-      const span=(t.b[1][0]-t.b[0][0])*k;
-      if(!focus&&span<40) return;
-      const px=t.x*k+x,py=t.y*k+y;
-      if(px<0||px>this.W||py<-12||py>this.H+12) return;
-      let name=focus||span>63?this.labelFor(this.T[t.owner]):null;
-      if(!focus&&name&&span<name.width*.73) name=null;
-      const half=name?name.width/2:12;
-      if(labels.some(p=>Math.abs(p.x-px)<p.half+half+4&&Math.abs(p.y-py)<34)) return;
-      const iso=this.T[t.owner].iso;
-      if(!this.flags[iso]&&iso!=='xx'){
-        const img=this.flags[iso]=new Image();
-        img.onload=()=>{this.labelsDirty=true};
-        img.src='https://flagcdn.com/w40/'+iso+'.png';
-      }
-      labels.push({x:px,y:py,half,name,img:this.flags[iso]});
+      let span=(t.b[1][0]-t.b[0][0])*k, alpha=1;
+      if(!this.globe){
+        // видимый размер страны растёт с зумом; крупные державы проявляются раньше
+        span=Math.sqrt(span*(t.b[1][1]-t.b[0][1])*k)*(MAJORS[t.id]?1.35:1);
+        if(!focus) alpha=fade((span-34)/22);
+        if(!alpha) return;
+      }else if(!focus&&span<40) return;
+        const px=t.x*k+x,py=t.y*k+y;
+        if(px<0||px>this.W||py<-12||py>this.H+12) return;
+        let name=focus||span>(this.globe?66:62)?this.labelFor(this.T[t.owner]):null;
+        if(!focus&&name&&span<name.width*.95) name=null;
+        // настоящие прямоугольники: название не помещается — оставляем только флаг
+        const box=n=>{ const half=n?Math.max(n.width/2,9):9; return {l:px-half,r:px+half,t:py-(n?13:7),b:py+(n?15:7)} };
+        const hits=b=>labels.some(p=>b.l<p.box.r+4&&b.r>p.box.l-4&&b.t<p.box.b+3&&b.b>p.box.t-3);
+        let rect=box(name);
+        if(name&&!focus&&hits(rect)){ name=null; rect=box(null); }
+        if(!focus&&hits(rect)) return;
+        const iso=this.T[t.owner].iso;
+        if(!this.flags[iso]&&iso!=='xx'){
+          const img=this.flags[iso]=new Image();
+          img.onload=()=>{this.labelsDirty=true};
+          img.src='https://flagcdn.com/w40/'+iso+'.png';
+        }
+        labels.push({x:px,y:py,box:rect,name,alpha,img:this.flags[iso]});
     };
     const chosen=this.sel&&this.T[this.sel], capital=this.player&&this.T[this.N[this.player].cap];
     add(chosen);
@@ -2517,20 +2775,23 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
     c.font=MAP_FONT; c.textAlign='center'; c.textBaseline='middle'; c.lineJoin='round';
     c.strokeStyle='#031329ef'; c.lineWidth=2.9;
     for(const p of this.labels){
+      c.globalAlpha=p.alpha;
       const x=Math.round(p.x*scale)/scale, y=Math.round(p.y*scale)/scale;
       const flag=p.img&&p.img.complete&&p.img.naturalWidth;
       if(flag){
-        const top=p.name?y-15:y-7;
-        c.fillStyle='#041229ab'; c.fillRect(x-11,top-1,22,16);
-        c.drawImage(p.img,x-10,top,20,14);
+        const top=p.name?y-12:y-6;
+        c.fillStyle='#0000004d'; c.fillRect(x-8,top+1,18,13); // мягкая тень
+        c.fillStyle='#08111f'; c.fillRect(x-9,top-1,18,13);   // рамка 1px
+        c.drawImage(p.img,x-8,top,16,11);
       }
       if(p.name){
-        const baseline=flag?y+10:y;
-        c.strokeText(p.name.text,x,baseline);
+        const baseline=flag?y+7:y;
+        c.strokeText(p.name.text,x,baseline+.5);
         c.fillStyle='#f4fbff';
         c.fillText(p.name.text,x,baseline);
       }
     }
+    c.globalAlpha=1;
   },
 
   // Координаты привязаны к поверхности. Поворот и смена проекции не сбивают ракету.
@@ -2575,6 +2836,9 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
     // Световой импульс и две расходящиеся волны давления.
     stamp(c,s.heat,0,0,size*(.33+u),size*(.33+u),fade*fade);
     stamp(c,s.shock,0,0,r,r,fade**1.25);
+    if(u<.5){ // тонкий фронт ударной волны
+      c.globalAlpha=1-u*2; c.beginPath(); c.arc(0,0,size*1.35*Math.sqrt(u*2),0,Math.PI*2); c.lineWidth=(1+4*(1-u*2))/k; c.strokeStyle='#eaffff'; c.stroke(); c.globalAlpha=1;
+    }
     if(u>.09){
       const inner=size*.78*(1-((1-u)/.91)**3);
       stamp(c,s.shock,0,0,inner,inner,.6*fade);
@@ -2612,31 +2876,37 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
     c.restore();
   },
 
-  drawEffects(c,k,dt){
+  drawEffects(c,k){
     if(this.shake>0){
-      this.shake*=Math.exp(-5*dt);
-      if(this.shake<.3) this.shake=0;
       const x=rnd(-1,1)*this.shake,y=rnd(-1,1)*this.shake;
-      $('scene').style.transform=this.shake?'translate3d('+x+'px,'+y+'px,0)':'';
+      $('scene').style.transform='translate3d('+x+'px,'+y+'px,0)';
     }
     if(!this.fx.length) return;
-    const done=[];
-    let live=0;
     c.save();
     for(const f of this.fx){
-      f.t+=dt;
       const u=Math.min(1,f.t/f.dur);
       c.globalAlpha=1;
       if(f.type==='missile') this.drawMissile(c,k,f.route,u);
       else if(f.type==='p'){
-        f.x+=f.vx*dt; f.y+=f.vy*dt;
-        const drag=Math.exp(-3*dt);
-        f.vx*=drag; f.vy*=drag;
         if(this.onScreen(f.at,100)){
           c.globalAlpha=1-u;
           c.fillStyle=f.color;
           const x=f.at.x+f.x/k,y=f.at.y+f.y/k;
           c.fillRect(x-1/k,y-1/k,2/k,2/k);
+        }
+      }else if(f.type==='float'){
+        if(this.onScreen(f.at,40)){
+          c.save(); c.translate(f.at.x,f.at.y); c.scale(1/k,1/k);
+          c.globalAlpha=Math.min(1,u*8,(1-u)*2.5); c.font=MAP_FONT; c.textAlign='center'; c.textBaseline='middle';
+          const text=L(f.key,f.arg), y=-24-30*u-17*f.row;
+          c.lineWidth=3.5; c.strokeStyle='#031329'; c.strokeText(text,0,y); c.fillStyle=f.color; c.fillText(text,0,y);
+          c.restore();
+        }
+      }else if(f.type==='flash'){
+        if(!this.view||this.view.depth(f.vector)>=0){
+          const [x,y]=this.proj(f.coords), r=(4+8*u)/k;
+          stamp(c,this.effects.flare,x,y,r,r,(1-u)*.58);
+          c.globalAlpha=(1-u)*.45; c.beginPath(); c.arc(x,y,r*1.15,0,Math.PI*2); c.lineWidth=1.2/k; c.strokeStyle='#ffb35c'; c.stroke();
         }
       }else if(f.type==='ring'&&this.onScreen(f.at,50)){
         c.globalAlpha=1-u;
@@ -2645,12 +2915,27 @@ endTip(){ this.tipOpen=false; this.tipDone=true; try{localStorage.setItem('gsrt_
       }else if(f.type==='blast'&&this.onScreen(f.at,Math.min(this.W,this.H)*.65)){
         this.drawBlast(c,k,f.at,u);
       }
-      // Даже когда цель за горизонтом, выводим отчёт и запускаем звук ровно один раз.
-      if(u<1) this.fx[live++]=f;
+    }
+    c.restore();
+  },
+
+  advanceEffects(dt){
+    if(this.shake>0){
+      this.shake*=Math.exp(-5*dt);
+      if(this.shake<.3){ this.shake=0; $('scene').style.transform=''; }
+    }
+    if(!this.fx.length) return;
+    const done=[];
+    const drag=Math.exp(-3*dt);
+    let live=0;
+    for(const f of this.fx){
+      f.t+=dt;
+      if(f.type==='p'){ f.x+=f.vx*dt; f.y+=f.vy*dt; f.vx*=drag; f.vy*=drag; }
+      if(f.t<f.dur) this.fx[live++]=f;
       else if(f.done) done.push(f.done);
     }
     this.fx.length=live;
-    c.restore();
+    // Отчёт и звук срабатывают и при остановленной отрисовке карты.
     for(const fn of done) fn();
   }
 };
